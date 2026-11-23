@@ -620,9 +620,11 @@ def fetch_proxmox_vms_from_prometheus(prometheus_url=None, pve_instance=PROD_PRO
         if is_dr and not is_up:
             status = 'Powered Off'
             uptime_pct = 100.0
-        elif not is_up or cpu_pct >= 90 or memory_pct >= 90 or uptime_pct < 95:
+        # Note: pve_memory_usage_bytes reflects QEMU host RSS + Linux page cache when guest-agent
+        # isn't reporting MemAvailable; only escalate RAM if CPU load is also elevated (>= 50%).
+        elif not is_up or cpu_pct >= 90 or (memory_pct >= 90 and cpu_pct >= 50.0) or uptime_pct < 95:
             status = 'Critical'
-        elif cpu_pct >= 75 or memory_pct >= 80 or uptime_pct < 99.0:
+        elif cpu_pct >= 75 or (memory_pct >= 80 and cpu_pct >= 50.0) or uptime_pct < 99.0:
             status = 'Warning'
         else:
             status = 'Healthy'

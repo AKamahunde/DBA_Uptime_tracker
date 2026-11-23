@@ -299,9 +299,16 @@
                         {% endif %}
                     </td>
                     <td style="padding: 0.65rem 0.75rem; vertical-align: middle; text-align: center; font-weight: 600; color: #0f172a;">
+                        {% if vm.disk_used_gb > 0 or vm.disk_percent > 0 %}
                         <div>{{ vm.disk_percent }}%</div>
                         {% if vm.disk_size_gb > 0 %}
                         <div style="font-size: 0.68rem; color: #64748b;">{{ vm.disk_used_gb }} / {{ vm.disk_size_gb }} GB</div>
+                        {% endif %}
+                        {% elif vm.disk_size_gb > 0 %}
+                        <div style="color: #475569;" title="Provisioned virtual disk size (OS usage not exposed by Proxmox exporter)">{{ vm.disk_size_gb }} GB</div>
+                        <div style="font-size: 0.68rem; color: #94a3b8;">Provisioned</div>
+                        {% else %}
+                        <span style="color: #94a3b8;">—</span>
                         {% endif %}
                     </td>
                     <td style="padding: 0.65rem 0.75rem; vertical-align: middle; text-align: center;">

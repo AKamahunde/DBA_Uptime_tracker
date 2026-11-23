@@ -4446,7 +4446,20 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     guest_vms_summary = vm_fleet_info['vms']
     guest_vm_kpis = vm_fleet_info['kpis']
 
-    if ceph_dr_summary and ceph_dr_summary['status'] in ('Warning', 'Critical'):
+    now_utc = timezone.now()
+    stale_timestamps = []
+
+    def _is_fresh_ts(ts, max_hours=24):
+        if not ts:
+            return True
+        if timezone.is_naive(ts):
+            ts = timezone.make_aware(ts, timezone.get_current_timezone())
+        if (now_utc - ts).total_seconds() > max_hours * 3600:
+            stale_timestamps.append(ts)
+            return False
+        return True
+
+    if ceph_dr_summary and ceph_dr_summary['status'] in ('Warning', 'Critical') and _is_fresh_ts(ceph_dr_summary.get('updated_at')):
         node_attention_items.append({
             'type': 'danger' if ceph_dr_summary['status'] == 'Critical' else 'warning',
             'message': f"<strong>Ceph DR ({ceph_dr_summary['cluster']}):</strong> {ceph_dr_summary['summary_text']}"
@@ -4459,6 +4472,9 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 'type': 'warning',
                 'message': f"<strong>{display_label}:</strong> No Prometheus telemetry synced yet."
             })
+            continue
+
+        if not _is_fresh_ts(n.get('updated_at')):
             continue
 
         if n['node_name'] in ('Proxmox', 'Proxmox DR') and int(n.get('slow_queries') or 0) > 0:
@@ -4512,7 +4528,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     for vm in guest_vms_summary:
         vm_st = vm.get('status')
-        if vm_st not in ('Critical', 'Warning') or vm_st == 'Powered Off':
+        if vm_st not in ('Critical', 'Warning') or vm_st == 'Powered Off' or not _is_fresh_ts(vm.get('last_updated')):
             continue
         vm_lbl = vm.get('short_name') or vm.get('display_name')
         vm_scope = vm.get('cluster') or vm.get('host_node')
@@ -4528,6 +4544,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 'type': 'danger' if vm_st == 'Critical' else 'warning',
                 'message': f"<strong>VM {vm_lbl} ({vm_scope}):</strong> {lvl} CPU usage at {vm['cpu_percent']}%."
             })
+
+    if stale_timestamps:
+        latest_stale_str = timezone.localtime(max(stale_timestamps)).strftime('%d %b %Y %H:%M')
+        node_attention_items.append({
+            'type': 'warning',
+            'message': f"<strong>Telemetry Stale (&gt;24h):</strong> Suppressed outdated alerts from {latest_stale_str} EAT. Schedule or run <code>sync_prometheus</code> for live status."
+        })
 
     eff_period_display = period_display or target_month_dt.strftime('%B %Y')
     all_nodes_healthy = all(n['status'] == 'Healthy' for n in active_nodes) if active_nodes else True

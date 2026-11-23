@@ -587,7 +587,7 @@ def main():
         "uptime_percent": 100.0,
         "uptime_days": host["uptime_days"],
         "logical_cpus": host["logical_cpus"],
-        "cpu_percent": cont["cpu_pct"],
+        "cpu_percent": round(min(100.0, max(0.0, float(cont["cpu_pct"]) / float(max(1, int(host.get("logical_cpus") or 1))))), 2),
         "memory_percent": cont["mem_pct"],
         "memory_total_gb": cont["mem_limit_gb"] or host["mem_total_gb"],
         "memory_used_gb": cont["mem_used_gb"],
