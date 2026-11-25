@@ -511,9 +511,9 @@ def _get_dashboard_data(reporting_month, start_date=None, end_date=None):
         sh_aborted = int(getattr(latest_sh, 'aborted_connections', 0) or 0) if latest_sh else 0
         sh_txlog = float(getattr(latest_sh, 'tablespace_percent', 0.0) or 0.0) if (latest_sh and db_type == 'MS SQL Server') else 0.0
 
-        if sh_conn_util >= 90.0 or sh_blocked >= 5 or sh_long >= 5 or (sh_max_conn > 0 and sh_cache < 85.0 and sh_threads >= 2):
+        if sh_conn_util >= 90.0 or sh_blocked >= 5 or sh_long >= 5:
             perf_status = 'Critical'
-        elif sh_conn_util >= 70.0 or sh_blocked >= 2 or sh_long >= 3 or (sh_max_conn > 0 and sh_cache < 92.0 and sh_threads >= 2):
+        elif sh_conn_util >= 70.0 or sh_blocked >= 2 or sh_long >= 3:
             perf_status = 'Warning'
         else:
             perf_status = 'Healthy'
@@ -1190,11 +1190,6 @@ def dashboard(request):
             attention_items.append({
                 'type': 'danger' if item['long_running_queries'] >= 5 else 'warning',
                 'message': f"{p_db} Query Latency: <strong>{item['long_running_queries']}</strong> active query(ies) running &gt; 10s."
-            })
-        if item.get('max_connections', 0) > 0 and item.get('threads_running', 0) >= 2 and item.get('cache_hit_percent', 100.0) < 92.0:
-            attention_items.append({
-                'type': 'danger' if item['cache_hit_percent'] < 85.0 else 'warning',
-                'message': f"{p_db} Buffer Cache: Hit ratio dropped to <strong>{item['cache_hit_percent']}%</strong> (&lt; 92% threshold)."
             })
         if p_db == 'PostgreSQL' and item.get('slow_queries', 0) >= 2:
             attention_items.append({
@@ -6804,7 +6799,7 @@ def server_health_ingest(request):
     try:
         data = json.loads(request.body)
         
-        cpu = float(data.get('cpu_percent', 0))
+        cpu = min(100.0, max(0.0, float(data.get('cpu_percent', 0))))
         memory = float(data.get('memory_percent', 0))
         d1_pct = float(data.get('disk_1_percent', 0))
         d2_pct = float(data.get('disk_2_percent', 0))
@@ -6825,13 +6820,11 @@ def server_health_ingest(request):
         if (
             cpu > 90 or memory > 90 or disk > 90 or uptime_pct < 99.0 or conn_util_pct >= 90.0
             or blocked_queries >= 5 or long_running_queries >= 5
-            or (max_connections > 0 and active_threads_val >= 2 and cache_hit_percent < 85.0)
         ):
             status = 'Critical'
         elif (
             cpu > 75 or memory > 80 or disk > 80 or uptime_pct < 99.9 or conn_util_pct >= 70.0
             or blocked_queries >= 2 or long_running_queries >= 3
-            or (max_connections > 0 and active_threads_val >= 2 and cache_hit_percent < 92.0)
         ):
             status = 'Warning'
             
@@ -6955,15 +6948,12 @@ def server_health_ingest(request):
                 thresh_70 = int(round(max_connections * 0.70))
                 alert_lines.append(f"Connection Pool Saturation: {connections} / {max_connections} ({conn_util_pct}%, 70% threshold ~{thresh_70})")
                 _escalate("Critical" if conn_util_pct >= 90.0 else "High")
-            if blocked_queries >= 2:
+            if blocked_queries >= 5:
                 alert_lines.append(f"Blocked / Lock-Waiting Sessions: {blocked_queries}")
-                _escalate("Critical" if blocked_queries >= 5 else "High")
-            if long_running_queries >= 5:
+                _escalate("Critical")
+            if long_running_queries >= 10:
                 alert_lines.append(f"Active Long-Running Queries (>10s): {long_running_queries}")
-                _escalate("Critical" if long_running_queries >= 10 else "High")
-            if max_connections > 0 and active_threads_val >= 2 and cache_hit_percent < 85.0:
-                alert_lines.append(f"Buffer Cache Hit Ratio: {cache_hit_percent}% (< 85% threshold)")
-                _escalate("Critical" if cache_hit_percent < 75.0 else "High")
+                _escalate("Critical")
 
             if alert_lines and alert_sev:
                 try:

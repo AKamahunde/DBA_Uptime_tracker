@@ -31,7 +31,7 @@ Environment Variables:
 
   # Global Control
   - ALERT_ENABLED          : "true" / "false" (defaults to true)
-  - ALERT_COOLDOWN_MINUTES : Cross-worker alert deduplication cooldown in minutes (default: 240 = 4 hours)
+  - ALERT_COOLDOWN_MINUTES : Cross-worker alert deduplication cooldown in minutes (default: 720 = 12 hours)
   - ALERT_MIN_SEVERITY     : Optional minimum severity filter: All (default), High, or Critical
   - DBTRAC_WEB_URL         : Base URL for dashboard links in emails (e.g. http://192.168.35.38:90)
 """
@@ -259,16 +259,16 @@ def _should_dispatch_with_cooldown(dedup_key, severity="Critical", cooldown_seco
     """
     Cross-worker alert gate backed by a shared temp JSON state file (+ fcntl lock on POSIX).
     Prevents multi-worker Gunicorn duplicate emails and suppresses repeat firing within
-    ALERT_COOLDOWN_MINUTES (default 240 mins = 4 hours) unless severity escalates to Critical.
+    ALERT_COOLDOWN_MINUTES (default 720 mins = 12 hours) unless severity escalates to Critical.
     """
     if not dedup_key:
         return True
 
     if cooldown_seconds is None:
         try:
-            mins = float(os.environ.get("ALERT_COOLDOWN_MINUTES", "240"))
+            mins = float(os.environ.get("ALERT_COOLDOWN_MINUTES", "720"))
         except ValueError:
-            mins = 240.0
+            mins = 720.0
         cooldown_seconds = max(0.0, mins * 60.0)
 
     state_path = os.path.join(tempfile.gettempdir(), "dbtrac_alert_cooldowns.json")
