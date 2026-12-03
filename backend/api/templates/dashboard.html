@@ -87,14 +87,19 @@
     }
 
     /* Bento Responsive Grids */
+    .ws-switcher-row {
+        display: flex;
+        justify-content: center;
+        margin: 0.15rem 0 1.4rem;
+    }
     .bento-header-bar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.85rem;
-        padding: 0.2rem 0.15rem 0.35rem;
-        margin-bottom: 1rem;
+        gap: 1.5rem;
+        padding: 0.25rem 0.15rem 0.5rem;
+        margin-bottom: 1.85rem;
     }
     .bento-row-3 {
         display: grid;
@@ -264,25 +269,29 @@
 </style>
 
 {% if can_view_db_dashboard or can_view_infra_dashboard %}
-<!-- TOP GREETING, WORKSPACE SWITCHER & CONTEXTUAL FILTER HEADER (Canvas-Clean) -->
+{% if can_view_db_dashboard and can_view_infra_dashboard %}
+<div class="ws-switcher-row">
+    <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces" style="background: #ffffff; border-color: #e2e8f0; padding: 0.3rem; box-shadow: 0 2px 10px rgba(0, 32, 91, 0.04);">
+        <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}" style="padding: 0.42rem 1.2rem;">
+            Databases
+        </button>
+        <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}" style="padding: 0.42rem 1.2rem;">
+            Node Infrastructure
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- TOP GREETING & CONTEXTUAL FILTER HEADER (Spacious Canvas-Clean) -->
 <div class="bento-header-bar">
-    <div style="display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap;">
-        <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
+    <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <h2 style="margin: 0; font-size: 1.55rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
             Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user.first_name|default:user.username }}</span>
         </h2>
 
-        {% if can_view_db_dashboard and can_view_infra_dashboard %}
-            <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces" style="background: #ffffff; border-color: #e2e8f0; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);">
-                <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}">
-                    Databases
-                </button>
-                <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}">
-                    Node Infrastructure
-                </button>
-            </div>
-        {% elif can_view_db_dashboard %}
+        {% if can_view_db_dashboard and not can_view_infra_dashboard %}
             <span class="status-pill pill-navy">Databases</span>
-        {% else %}
+        {% elif can_view_infra_dashboard and not can_view_db_dashboard %}
             <span class="status-pill pill-navy">Node Infrastructure</span>
         {% endif %}
     </div>
