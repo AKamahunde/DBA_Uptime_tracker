@@ -32,6 +32,8 @@ OLKVM_NODES = [
 PROD_PROXMOX_INSTANCE = os.getenv('PROMETHEUS_PROXMOX_INSTANCE', '10.10.17.34')
 DR_PROXMOX_INSTANCE = os.getenv('PROMETHEUS_PROXMOX_DR_INSTANCE', '192.168.81.51')
 DR_CEPH_INSTANCE = os.getenv('PROMETHEUS_CEPH_DR_INSTANCE', '192.168.81.51:9283')
+HQ_PROXMOX_INSTANCE = os.getenv('PROMETHEUS_PROXMOX_HQ_INSTANCE', '192.168.80.51')
+HQ_CEPH_INSTANCE = os.getenv('PROMETHEUS_CEPH_HQ_INSTANCE', '192.168.80.51:9283')
 
 # Proxmox Cluster Nodes monitored via pve_exporter (job="proxmox", instance="10.10.17.34")
 PROXMOX_NODES = [
@@ -71,6 +73,28 @@ PROXMOX_DR_NODES = [
         'hosted_systems': 'PBS, ebstest, nickledbdr, nickledbdrclone, nicklemysql',
         'database': 'MySQL',
         'is_dr': True,
+    },
+]
+
+# Proxmox HQ Cluster Nodes monitored via pve_exporter (job="proxmox", module="hq", instance="192.168.80.51")
+PROXMOX_HQ_NODES = [
+    {
+        'node_name': 'Proxmox HQ',
+        'server': 'nmspvehq1',
+        'pve_node': 'nmspvehq1',
+        'instance': HQ_PROXMOX_INSTANCE,
+        'hosted_systems': 'PrometheusGrafana, nickledbdrclone, NACMASTER, SIEMCOLLECTOR, ORCHESTRATOR',
+        'database': 'MySQL',
+        'is_hq': True,
+    },
+    {
+        'node_name': 'Proxmox HQ',
+        'server': 'nmspvehq2',
+        'pve_node': 'nmspvehq2',
+        'instance': HQ_PROXMOX_INSTANCE,
+        'hosted_systems': 'NickleDB, NMSDATAWAREHOUSE, SAGE, ODKX, Pentanasvr, NMSNEXT',
+        'database': 'MySQL',
+        'is_hq': True,
     },
 ]
 
@@ -388,6 +412,7 @@ def fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=None):
     pve_inst = node_cfg.get('instance', PROD_PROXMOX_INSTANCE)
     node_id = f"node/{pve_node}"
     is_dr = bool(node_cfg.get('is_dr', False))
+    is_hq = bool(node_cfg.get('is_hq', False))
 
     # Verify node exists in pve_up or pve_cpu_usage_ratio
     cpu_res = query_prometheus(f'100 * pve_cpu_usage_ratio{{id="{node_id}",job="proxmox",instance="{pve_inst}"}}', prometheus_url)
@@ -432,7 +457,12 @@ def fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=None):
         uptime_pct = 100.0 if (is_up and uptime_days > 0) else 0.0
 
     # Node-Local Storage Growth (GB & %) matching Grafana 'Storage Growth'
-    growth_pool_regex = 'ssd_pool|largehdd_ppol|smallhdd_pool|local|local-lvm' if is_dr else 'local|local-lvm'
+    if is_dr:
+        growth_pool_regex = 'ssd_pool|largehdd_ppol|smallhdd_pool|local|local-lvm'
+    elif is_hq:
+        growth_pool_regex = 'ssd_pool|largehddstorage|smallhddstorage|local|local-lvm'
+    else:
+        growth_pool_regex = 'local|local-lvm'
     growth_gb_q = f'sum(delta(pve_disk_usage_bytes{{job="proxmox",instance="{pve_inst}",id=~"storage/{pve_node}/({growth_pool_regex})"}}[24h])) / (1024^3)'
     storage_growth_gb = round(_extract_scalar(query_prometheus(growth_gb_q, prometheus_url), 0.0), 2)
     growth_q = (
@@ -454,6 +484,8 @@ def fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=None):
             if gname:
                 guests.append(f"{gname} ({gid})" if gid else gname)
         hosted_systems = ', '.join(guests) if guests else node_cfg['hosted_systems']
+        if len(hosted_systems) > 200:
+            hosted_systems = hosted_systems[:197].rstrip(', ') + '...'
     else:
         hosted_systems = node_cfg['hosted_systems']
 
@@ -486,6 +518,21 @@ def fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=None):
         d3_us = round(hdd_large['used_gb'] + hdd_small['used_gb'] + hdd_loc['used_gb'], 2)
         d3 = {
             'type': 'Ceph HDD Pools (large/small/local)',
+            'size_gb': d3_sz,
+            'used_gb': d3_us,
+            'percent': round((d3_us / d3_sz) * 100.0, 2) if d3_sz > 0 else 0.0,
+        }
+    elif is_hq:
+        d1 = _get_pve_storage('PBS', 'PBS (HQ Shared)')
+        d2 = _get_pve_storage('ssd_pool', 'Ceph SSD (ssd_pool)')
+        hdd_large = _get_pve_storage('largehddstorage', 'largehddstorage')
+        hdd_small = _get_pve_storage('smallhddstorage', 'smallhddstorage')
+        hq_lvm = _get_pve_storage('local-lvm', 'local-lvm')
+        hq_loc = _get_pve_storage('local', 'local')
+        d3_sz = round(hdd_large['size_gb'] + hdd_small['size_gb'] + hq_lvm['size_gb'] + hq_loc['size_gb'], 2)
+        d3_us = round(hdd_large['used_gb'] + hdd_small['used_gb'] + hq_lvm['used_gb'] + hq_loc['used_gb'], 2)
+        d3 = {
+            'type': 'HQ HDD & Local Pools',
             'size_gb': d3_sz,
             'used_gb': d3_us,
             'percent': round((d3_us / d3_sz) * 100.0, 2) if d3_sz > 0 else 0.0,
@@ -546,7 +593,7 @@ def fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=None):
 
 
 
-def fetch_proxmox_vms_from_prometheus(prometheus_url=None, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False):
+def fetch_proxmox_vms_from_prometheus(prometheus_url=None, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False, is_hq=False):
     """
     Fetches live per-VM metrics from Proxmox VE Exporter (job="proxmox", instance=pve_instance, id=~"qemu/.*")
     so Prod (10.10.17.34) and DR (192.168.81.51) never collide on qemu/100..103 IDs.
@@ -617,7 +664,7 @@ def fetch_proxmox_vms_from_prometheus(prometheus_url=None, pve_instance=PROD_PRO
         else:
             uptime_pct = 100.0 if (is_up and uptime_days > 0) else 0.0
 
-        if is_dr and not is_up:
+        if (is_dr or (is_hq and any(k in vm_name.lower() for k in ('clone', 'test', 'sandbox')))) and not is_up:
             status = 'Powered Off'
             uptime_pct = 100.0
         # Note: pve_memory_usage_bytes reflects QEMU host RSS + Linux page cache when guest-agent
@@ -669,32 +716,31 @@ def fetch_proxmox_vms_from_prometheus(prometheus_url=None, pve_instance=PROD_PRO
     return vm_payloads
 
 
-def fetch_ceph_dr_from_prometheus(prometheus_url=None, instance=DR_CEPH_INSTANCE):
+def _fetch_ceph_cluster_from_prometheus(job='ceph-dr', instance=DR_CEPH_INSTANCE, node_name='Ceph DR', server='ceph-dr', default_cluster='nmspvedrcluster', prometheus_url=None):
     """
-    Fetches live Ceph DR cluster telemetry (job="ceph-dr", cluster="nmspvedrcluster")
-    including health status, active warnings (e.g. PG_DEGRADED), OSDs up, monitors in quorum,
-    total raw capacity, HDD device class raw capacity, and SSD device class raw capacity.
+    Fetches live Ceph cluster telemetry (health, warnings, OSDs, monitors, raw/HDD/SSD capacity)
+    for either Ceph DR (job="ceph-dr") or Ceph HQ (job="ceph-hq").
     """
-    health_res = query_prometheus(f'ceph_health_status{{job="ceph-dr",instance="{instance}"}}', prometheus_url)
+    health_res = query_prometheus(f'ceph_health_status{{job="{job}",instance="{instance}"}}', prometheus_url)
     if not health_res:
         return None
 
-    cluster_name = health_res[0].get('metric', {}).get('cluster', 'nmspvedrcluster')
+    cluster_name = health_res[0].get('metric', {}).get('cluster', default_cluster)
     health_code = int(_extract_scalar(health_res, 0.0))  # 0=OK, 1=WARN, 2=ERR
 
-    detail_res = query_prometheus(f'ceph_health_detail{{job="ceph-dr",instance="{instance}"}}', prometheus_url)
+    detail_res = query_prometheus(f'ceph_health_detail{{job="{job}",instance="{instance}"}}', prometheus_url)
     warn_flags = [d.get('metric', {}).get('name', '') for d in detail_res if d.get('metric', {}).get('name')]
 
-    osds_up = int(_extract_scalar(query_prometheus(f'sum(ceph_osd_up{{job="ceph-dr",instance="{instance}"}})', prometheus_url), 0.0))
-    osds_total = int(_extract_scalar(query_prometheus(f'count(ceph_osd_up{{job="ceph-dr",instance="{instance}"}})', prometheus_url), 0.0))
-    mons_up = int(_extract_scalar(query_prometheus(f'sum(ceph_mon_quorum_status{{job="ceph-dr",instance="{instance}"}})', prometheus_url), 0.0))
+    osds_up = int(_extract_scalar(query_prometheus(f'sum(ceph_osd_up{{job="{job}",instance="{instance}"}})', prometheus_url), 0.0))
+    osds_total = int(_extract_scalar(query_prometheus(f'count(ceph_osd_up{{job="{job}",instance="{instance}"}})', prometheus_url), 0.0))
+    mons_up = int(_extract_scalar(query_prometheus(f'sum(ceph_mon_quorum_status{{job="{job}",instance="{instance}"}})', prometheus_url), 0.0))
 
-    tot_bytes = _extract_scalar(query_prometheus(f'ceph_cluster_total_bytes{{job="ceph-dr",instance="{instance}"}}', prometheus_url), 0.0)
-    used_bytes = _extract_scalar(query_prometheus(f'ceph_cluster_total_used_bytes{{job="ceph-dr",instance="{instance}"}}', prometheus_url), 0.0)
-    hdd_tot = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_bytes{{job="ceph-dr",instance="{instance}",device_class="hdd"}}', prometheus_url), 0.0)
-    hdd_used = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_used_bytes{{job="ceph-dr",instance="{instance}",device_class="hdd"}}', prometheus_url), 0.0)
-    ssd_tot = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_bytes{{job="ceph-dr",instance="{instance}",device_class="ssd"}}', prometheus_url), 0.0)
-    ssd_used = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_used_bytes{{job="ceph-dr",instance="{instance}",device_class="ssd"}}', prometheus_url), 0.0)
+    tot_bytes = _extract_scalar(query_prometheus(f'ceph_cluster_total_bytes{{job="{job}",instance="{instance}"}}', prometheus_url), 0.0)
+    used_bytes = _extract_scalar(query_prometheus(f'ceph_cluster_total_used_bytes{{job="{job}",instance="{instance}"}}', prometheus_url), 0.0)
+    hdd_tot = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_bytes{{job="{job}",instance="{instance}",device_class="hdd"}}', prometheus_url), 0.0)
+    hdd_used = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_used_bytes{{job="{job}",instance="{instance}",device_class="hdd"}}', prometheus_url), 0.0)
+    ssd_tot = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_bytes{{job="{job}",instance="{instance}",device_class="ssd"}}', prometheus_url), 0.0)
+    ssd_used = _extract_scalar(query_prometheus(f'ceph_cluster_by_class_total_used_bytes{{job="{job}",instance="{instance}",device_class="ssd"}}', prometheus_url), 0.0)
 
     def _gb(b):
         return round(b / (1024 ** 3), 2)
@@ -708,7 +754,7 @@ def fetch_ceph_dr_from_prometheus(prometheus_url=None, instance=DR_CEPH_INSTANCE
     d1_pct, d2_pct, d3_pct = _pct(d1_us, d1_sz), _pct(d2_us, d2_sz), _pct(d3_us, d3_sz)
 
     avail_pct = round(min(100.0, max(0.0, _extract_scalar(
-        query_prometheus(f'100 * avg_over_time(up{{job="ceph-dr",instance="{instance}"}}[30d])', prometheus_url), 100.0
+        query_prometheus(f'100 * avg_over_time(up{{job="{job}",instance="{instance}"}}[30d])', prometheus_url), 100.0
     ))), 2)
 
     if health_code >= 2:
@@ -718,10 +764,10 @@ def fetch_ceph_dr_from_prometheus(prometheus_url=None, instance=DR_CEPH_INSTANCE
     else:
         status = 'Healthy'
 
-    pool_meta = query_prometheus(f'ceph_pool_metadata{{job="ceph-dr",instance="{instance}"}}', prometheus_url)
+    pool_meta = query_prometheus(f'ceph_pool_metadata{{job="{job}",instance="{instance}"}}', prometheus_url)
     pool_names = {p.get('metric', {}).get('pool_id', ''): p.get('metric', {}).get('name', '') for p in pool_meta}
-    pg_deg_res = query_prometheus(f'ceph_pg_degraded{{job="ceph-dr",instance="{instance}"}}', prometheus_url)
-    pg_tot_res = query_prometheus(f'ceph_pg_total{{job="ceph-dr",instance="{instance}"}}', prometheus_url)
+    pg_deg_res = query_prometheus(f'ceph_pg_degraded{{job="{job}",instance="{instance}"}}', prometheus_url)
+    pg_tot_res = query_prometheus(f'ceph_pg_total{{job="{job}",instance="{instance}"}}', prometheus_url)
     pg_tot_map = {p.get('metric', {}).get('pool_id', ''): int(float(p['value'][1])) for p in pg_tot_res if p.get('value')}
     degraded_pools = []
     for p in pg_deg_res:
@@ -747,9 +793,9 @@ def fetch_ceph_dr_from_prometheus(prometheus_url=None, instance=DR_CEPH_INSTANCE
     summary = f"{cluster_name} | {health_lbl}{warn_str} | {osds_up}/{osds_total} OSDs · {mons_up} Mon"
 
     return {
-        'node_name': 'Ceph DR',
-        'server': 'ceph-dr',
-        'hosted_systems': summary[:255],
+        'node_name': node_name,
+        'server': server,
+        'hosted_systems': summary[:200],
         'database': 'Infrastructure',
         'entered_by': 'Prometheus',
         'uptime_percent': avail_pct,
@@ -781,6 +827,19 @@ def fetch_ceph_dr_from_prometheus(prometheus_url=None, instance=DR_CEPH_INSTANCE
         'status': status,
     }
 
+
+def fetch_ceph_dr_from_prometheus(prometheus_url=None, instance=DR_CEPH_INSTANCE):
+    return _fetch_ceph_cluster_from_prometheus(
+        job='ceph-dr', instance=instance, node_name='Ceph DR', server='ceph-dr', default_cluster='nmspvedrcluster', prometheus_url=prometheus_url
+    )
+
+
+def fetch_ceph_hq_from_prometheus(prometheus_url=None, instance=HQ_CEPH_INSTANCE):
+    return _fetch_ceph_cluster_from_prometheus(
+        job='ceph-hq', instance=instance, node_name='Ceph HQ', server='ceph-hq', default_cluster='nmshqcluster', prometheus_url=prometheus_url
+    )
+
+
 def sync_all_nodes_from_prometheus(prometheus_url=None, base_url=None, target_date=None):
     """
     Pulls metrics for all OLKVM nodes (nmsinfra.nms.go.ug, nmsebs.nms.go.ug)
@@ -797,10 +856,11 @@ def sync_all_nodes_from_prometheus(prometheus_url=None, base_url=None, target_da
 
     all_payloads = []
 
-    # 1. Discover Proxmox Nodes (Prod + DR) first so node_exporter discovery can deduplicate
+    # 1. Discover Proxmox Nodes (Prod + HQ + DR) first so node_exporter discovery can deduplicate
     prod_pve_nodes = discover_proxmox_nodes(prometheus_url=effective_url, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False)
+    hq_pve_nodes = discover_proxmox_nodes(prometheus_url=effective_url, pve_instance=HQ_PROXMOX_INSTANCE, is_dr=False, is_hq=True)
     dr_pve_nodes = discover_proxmox_nodes(prometheus_url=effective_url, pve_instance=DR_PROXMOX_INSTANCE, is_dr=True)
-    pve_server_names = [cfg['pve_node'] for cfg in (prod_pve_nodes + dr_pve_nodes)]
+    pve_server_names = [cfg['pve_node'] for cfg in (prod_pve_nodes + hq_pve_nodes + dr_pve_nodes)]
 
     # 2. Fetch OLKVM & any newly added node_exporter Nodes
     for node_cfg in discover_node_exporter_nodes(prometheus_url=effective_url, exclude_servers=pve_server_names):
@@ -836,13 +896,29 @@ def sync_all_nodes_from_prometheus(prometheus_url=None, base_url=None, target_da
             )
     all_payloads.extend(fetch_proxmox_vms_from_prometheus(prometheus_url=effective_url, pve_instance=DR_PROXMOX_INSTANCE, is_dr=True))
 
-    # 5. Fetch Ceph DR Cluster (job="ceph-dr", nmspvedrcluster)
-    ceph_data = fetch_ceph_dr_from_prometheus(prometheus_url=effective_url)
-    if ceph_data:
-        all_payloads.append(ceph_data)
+    # 6. Fetch HQ Proxmox Nodes & HQ Guest VMs (instance="192.168.80.51")
+    for node_cfg in hq_pve_nodes:
+        data = fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=effective_url)
+        if data:
+            all_payloads.append(data)
+        else:
+            errors.append(
+                f"Proxmox HQ node {node_cfg['server']}: No pve_exporter metrics returned from Prometheus."
+            )
+    all_payloads.extend(fetch_proxmox_vms_from_prometheus(prometheus_url=effective_url, pve_instance=HQ_PROXMOX_INSTANCE, is_dr=False, is_hq=True))
+
+    # 7. Fetch Ceph DR & Ceph HQ Clusters
+    for ceph_fn in (fetch_ceph_dr_from_prometheus, fetch_ceph_hq_from_prometheus):
+        ceph_data = ceph_fn(prometheus_url=effective_url)
+        if ceph_data:
+            all_payloads.append(ceph_data)
 
     # Save/update records in ServerHealth
     for data in all_payloads:
+        if data.get('hosted_systems') and len(data['hosted_systems']) > 200:
+            data['hosted_systems'] = data['hosted_systems'][:197].rstrip(', ') + '...'
+        if data.get('server') and len(data['server']) > 100:
+            data['server'] = data['server'][:100]
         try:
             existing = (
                 ServerHealth.objects.filter(
@@ -887,14 +963,16 @@ def _infer_node_database(text):
     return 'MySQL'
 
 
-def discover_proxmox_nodes(prometheus_url=None, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False):
+def discover_proxmox_nodes(prometheus_url=None, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False, is_hq=False):
     """
     Dynamically discover all Proxmox cluster nodes for a given pve_exporter instance,
-    preserving friendly metadata for known nodes (PROXMOX_NODES / PROXMOX_DR_NODES).
+    preserving friendly metadata for known nodes (PROXMOX_NODES / PROXMOX_HQ_NODES / PROXMOX_DR_NODES).
     """
-    base_list = PROXMOX_DR_NODES if is_dr else PROXMOX_NODES
+    base_list = PROXMOX_DR_NODES if is_dr else (PROXMOX_HQ_NODES if is_hq else PROXMOX_NODES)
     known_by_pnode = {cfg['pve_node']: dict(cfg) for cfg in base_list}
     discovered = dict(known_by_pnode)
+    scope_lbl = 'Proxmox DR' if is_dr else ('Proxmox HQ' if is_hq else 'Proxmox')
+    tag_str = 'DR ' if is_dr else ('HQ ' if is_hq else '')
 
     for metric_name in ('pve_up', 'pve_cpu_usage_ratio'):
         for item in query_prometheus(f'{metric_name}{{job="proxmox",instance="{pve_instance}"}}', prometheus_url=prometheus_url):
@@ -905,13 +983,14 @@ def discover_proxmox_nodes(prometheus_url=None, pve_instance=PROD_PROXMOX_INSTAN
             if pnode in discovered:
                 continue
             discovered[pnode] = {
-                'node_name': 'Proxmox DR' if is_dr else 'Proxmox',
+                'node_name': scope_lbl,
                 'server': pnode,
                 'pve_node': pnode,
                 'instance': pve_instance,
-                'hosted_systems': f'Proxmox {"DR " if is_dr else ""}Cluster Node ({pnode})',
+                'hosted_systems': f'Proxmox {tag_str}Cluster Node ({pnode})',
                 'database': 'MySQL',
                 'is_dr': is_dr,
+                'is_hq': is_hq,
             }
     return list(discovered.values())
 
@@ -1177,17 +1256,18 @@ def scan_and_ingest_prometheus_outages(prometheus_url=None, lookback_hours=120):
         except Exception as e:
             logger.warning(f"Error checking Prometheus outage for {srv}: {e}")
 
-    # 2. Check Proxmox Nodes
-    for cfg in PROXMOX_NODES:
+    # 2. Check Proxmox Nodes (Prod + HQ + DR)
+    for cfg in (PROXMOX_NODES + PROXMOX_HQ_NODES + PROXMOX_DR_NODES):
         pnode = cfg['pve_node']
+        p_inst = cfg.get('instance', PROD_PROXMOX_INSTANCE)
         try:
-            up_res = query_prometheus(f'pve_node_uptime{{id="node/{pnode}",instance="{PROD_PROXMOX_INSTANCE}"}}', prometheus_url=effective_url)
+            up_res = query_prometheus(f'pve_node_uptime{{id="node/{pnode}",instance="{p_inst}"}}', prometheus_url=effective_url)
             uptime_sec = _extract_scalar(up_res, 0.0)
             if 0 < uptime_sec < (lookback_hours * 3600):
                 boot_ts = now_ts - uptime_sec
                 range_url = f"{effective_url}/api/v1/query_range"
                 params = {
-                    'query': f'pve_up{{id="node/{pnode}",instance="{PROD_PROXMOX_INSTANCE}"}}',
+                    'query': f'pve_up{{id="node/{pnode}",instance="{p_inst}"}}',
                     'start': int(boot_ts - 86400),
                     'end': int(boot_ts),
                     'step': 30

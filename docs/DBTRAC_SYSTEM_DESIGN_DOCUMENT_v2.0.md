@@ -128,14 +128,16 @@ flowchart TD
         O1["Oracle DB Host (nmsinfra)\n192.168.30.26:9100"] --> NE1["node_exporter (:9100)"]
         O2["Oracle EBS Host (nmsebs)\n192.168.30.25:9100"] --> NE2["node_exporter (:9100)"]
         P1["Proxmox Prod Cluster\n(pvenode1, pvenode2, pvenode3)"] --> PVE_PROD["pve_exporter (10.10.17.34)"]
+        PHQ["Proxmox HQ Cluster\n(nmspvehq1, nmspvehq2 + 24 VMs)"] --> PVE_HQ["pve_exporter (192.168.80.51)"]
         PDR["Proxmox DR Cluster\n(nmspvedr01 + 7 DR VMs)"] --> PVE_DR["pve_exporter (192.168.81.51)"]
+        CHQ["Ceph HQ Storage\n(nmshqcluster · 46 OSDs)"] --> CEPH_HQ["ceph-hq (:9283)"]
         CEPH["Ceph DR Storage\n(nmspvedrcluster)"] --> CEPH_EXP["ceph-dr (:9283)"]
         DB_CRON["Local Cron/SQL Agents"]
     end
 
     subgraph COLLECTION_TIER["Tier 2: Collection & Scraping Layer"]
         PROM["Central Prometheus Server\n(grafana.nms.go.ug:9090)"]
-        NE1 & NE2 & PVE_PROD & PVE_DR & CEPH_EXP --> PROM
+        NE1 & NE2 & PVE_PROD & PVE_HQ & PVE_DR & CEPH_HQ & CEPH_EXP --> PROM
     end
 
     subgraph INGESTION_TIER["Tier 3: Ingestion & API Gateway"]
@@ -441,8 +443,8 @@ flowchart LR
 
     subgraph INFRA_EXPORTERS["Infrastructure Telemetry"]
         OLKVM["OLKVM Hosts\n(:9100 node_exporter)"]
-        PVE["Proxmox Prod Cluster\n(pvenode1..3 + pve_exporter)"]
-        DR["Proxmox DR & Ceph DR\n(nmspvedr01 + ceph-dr)"]
+        PVE["Proxmox Prod & HQ\n(pvenode1..3 & nmspvehq1..2)"]
+        DR["Proxmox DR & Ceph HQ/DR\n(nmspvedr01, ceph-hq, ceph-dr)"]
     end
 
     subgraph INGEST_GW["Validated Ingestion & Sync"]
@@ -474,6 +476,12 @@ flowchart TB
         P_N3["pvenode3\nqemu/103 (databasevm / MySQL / Pentana)"]
     end
 
+    subgraph PVE_HQ_SRC["Proxmox HQ & Ceph HQ — (192.168.80.51 pve_exporter + :9283 ceph-hq)"]
+        P_HQ1["nmspvehq1 (module='hq')\nPrometheusGrafana, nickledbdrclone,\nNACMASTER, SIEMCOLLECTOR, ORCHESTRATOR"]
+        P_HQ2["nmspvehq2 (module='hq')\nNickleDB, NMSDATAWAREHOUSE, SAGE,\nODKX, Pentanasvr, NMSNEXT, FREEPBX"]
+        C_HQ["ceph-hq (192.168.80.51:9283)\nnmshqcluster (46 OSDs, HDD/SSD/PBS Pools)"]
+    end
+
     subgraph PVE_DR_SRC["Proxmox DR & Ceph DR — (192.168.81.51 pve_exporter + :9283 ceph-dr)"]
         P_DR["nmspvedr01 (module='dr')\nPBS, ebstest, FREEPBX, test-odkx,\nnickledbdr, nickledbdrclone, nicklemysql"]
         C_DR["ceph-dr (192.168.81.51:9283)\nnmspvedrcluster (OSDs, MONs, Raw/HDD/SSD Pools)"]
@@ -484,7 +492,7 @@ flowchart TB
         ETL_CMD["sync_all_nodes_from_prometheus()\n& prometheus_node_agent.py"]
     end
 
-    N_INFRA & N_EBS & P_N1 & P_N2 & P_N3 & P_DR & C_DR -->|"Scraped Metrics"| PROM_SRV
+    N_INFRA & N_EBS & P_N1 & P_N2 & P_N3 & P_HQ1 & P_HQ2 & C_HQ & P_DR & C_DR -->|"Scraped Metrics"| PROM_SRV
     PROM_SRV -->|"PromQL (/api/v1/query)\n+ Auto-Discovery"| ETL_CMD
     ETL_CMD -->|"Host, VM, Ceph DR & Capacity"| DB_OUT[("ServerHealth & CapacityPlanning")]
 ```

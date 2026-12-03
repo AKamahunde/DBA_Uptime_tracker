@@ -3222,7 +3222,7 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
         })
 
     # Discover any additional unique guest VMs recorded in ServerHealth
-    dyn_base_q = Q(entered_by='Script') | ~Q(server__iregex=r'^(pvenode|nmspvedr|ceph-dr|infra|ebs|olkvm|proxmox)')
+    dyn_base_q = Q(entered_by='Script') | ~Q(server__iregex=r'^(pvenode|nmspvedr|nmspvehq|ceph-dr|ceph-hq|infra|ebs|olkvm|proxmox)')
     dynamic_vm_recs = (
         ServerHealth.objects.filter(dyn_base_q, date__gte=start_of_month, date__lt=next_month)
         .order_by('-date', '-updated_at', '-id')
@@ -3235,12 +3235,17 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
     seen_dynamic = set()
     for d_rec in dynamic_vm_recs:
         s_low = (d_rec.server or '').lower()
-        skip_keys = ['infra', 'ebs', 'databasevm', 'nickledb', 'nicklemysql', 'tomcat', 'jumphost', 'monitoring', 'pentana', 'mkinsight', 'pbs', 'freepbx', 'test-odkx', 'nmspvedr', 'ceph-dr']
-        if any(c in s_low for c in skip_keys):
+        n_low = (d_rec.node_name or '').lower()
+        is_hq_vm = n_low.startswith('nmspvehq') or 'hq' in n_low
+        if any(h in s_low for h in ('nmspvehq', 'nmspvedr', 'pvenode', 'ceph-dr', 'ceph-hq')):
             continue
-        if s_low in seen_dynamic:
+        skip_keys = ['infra', 'ebs', 'databasevm', 'nickledb', 'nicklemysql', 'tomcat', 'jumphost', 'monitoring', 'pentana', 'mkinsight', 'pbs', 'freepbx', 'test-odkx']
+        if not is_hq_vm and any(c in s_low for c in skip_keys):
             continue
-        seen_dynamic.add(s_low)
+        dedup_key = (s_low, n_low if is_hq_vm else '')
+        if dedup_key in seen_dynamic:
+            continue
+        seen_dynamic.add(dedup_key)
 
         up_pct = float(d_rec.uptime_percent if d_rec.uptime_percent is not None else 100.0)
         cpu_pct = float(d_rec.cpu_percent or 0.0)
@@ -3265,7 +3270,7 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
             'short_name': d_rec.server,
             'host_node': 'ccis-vm' if is_container else (d_rec.node_name or 'Proxmox'),
             'parent_node_key': d_rec.node_name or 'Proxmox',
-            'cluster': 'Docker Swarm' if is_container else (d_rec.node_name or 'Proxmox'),
+            'cluster': 'Docker Swarm' if is_container else ('Proxmox HQ' if is_hq_vm else ('Proxmox DR' if n_low.startswith('nmspvedr') else (d_rec.node_name or 'Proxmox'))),
             'role': d_rec.clean_hosted_systems or 'Guest Virtual Machine',
             'database': d_rec.database or 'System',
             'ip_address': 'DHCP / Static',
@@ -3294,6 +3299,8 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
         filtered_fleet = [v for v in fleet_vms if v['cluster'] == 'OLKVM']
     elif selected_node == 'Proxmox':
         filtered_fleet = [v for v in fleet_vms if v['cluster'] == 'Proxmox']
+    elif selected_node == 'Proxmox HQ':
+        filtered_fleet = [v for v in fleet_vms if v['cluster'] == 'Proxmox HQ']
     elif selected_node == 'Proxmox DR':
         filtered_fleet = [v for v in fleet_vms if v['cluster'] == 'Proxmox DR']
     elif selected_node != 'All Nodes':
@@ -3518,6 +3525,34 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 'Ceph HDD Pools (large/small/local)',
             ],
         },
+        {
+            'node_key': 'nmspvehq1',
+            'node_name': 'Proxmox HQ',
+            'display_name': 'nmspvehq1',
+            'role_title': 'Proxmox VE HQ Node 1 (nmshqcluster)',
+            'hosted_systems': 'PrometheusGrafana, nickledbdrclone, NACMASTER, SIEMCOLLECTOR, ORCHESTRATOR',
+            'primary_db': 'MySQL / Security Ops',
+            'filter_q': Q(server__iexact='nmspvehq1'),
+            'default_disks': [
+                'PBS (HQ Shared)',
+                'Ceph SSD (ssd_pool)',
+                'HQ HDD & Local Pools',
+            ],
+        },
+        {
+            'node_key': 'nmspvehq2',
+            'node_name': 'Proxmox HQ',
+            'display_name': 'nmspvehq2',
+            'role_title': 'Proxmox VE HQ Node 2 (nmshqcluster)',
+            'hosted_systems': 'NickleDB, NMSDATAWAREHOUSE, SAGE, ODKX, Pentanasvr, NMSNEXT',
+            'primary_db': 'MySQL / MS SQL / ODK-X',
+            'filter_q': Q(server__iexact='nmspvehq2'),
+            'default_disks': [
+                'PBS (HQ Shared)',
+                'Ceph SSD (ssd_pool)',
+                'HQ HDD & Local Pools',
+            ],
+        },
     ]
 
     def _disk_status(pct):
@@ -3718,7 +3753,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             else:
                 node_status_str = latest_rec.status if (latest_rec and latest_rec.status) else 'Healthy'
             up_days = float(latest_rec.uptime_days or 0.0)
-            logical_cpus = int(latest_rec.logical_cpus or latest_rec.threads or (88 if nd['node_name'] == 'Proxmox DR' else (48 if nd['node_name'] == 'Proxmox' else (64 if 'nmsinfra' in nd['node_key'] else 16))))
+            logical_cpus = int(latest_rec.logical_cpus or latest_rec.threads or (64 if nd['node_name'] == 'Proxmox HQ' else (88 if nd['node_name'] == 'Proxmox DR' else (48 if nd['node_name'] == 'Proxmox' else (64 if 'nmsinfra' in nd['node_key'] else 16)))))
             cpu_val = float(latest_rec.cpu_percent or 0.0)
             mem_val = float(latest_rec.memory_percent or 0.0)
             mem_tot = float(latest_rec.memory_total_gb or 0.0)
@@ -3969,7 +4004,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 'uptime_status': ('Meets SLA' if fallback_up_pct >= 99.90 else ('Warning' if fallback_up_pct >= 99.0 else 'Below SLA')) if has_node_inc else 'N/A',
                 'unplanned_down_hrs': node_unplanned_hrs,
                 'incident_count': node_inc_count,
-                'logical_cpus': 88 if nd['node_name'] == 'Proxmox DR' else (48 if nd['node_name'] == 'Proxmox' else (64 if 'nmsinfra' in nd['node_key'] else 16)),
+                'logical_cpus': 64 if nd['node_name'] == 'Proxmox HQ' else (88 if nd['node_name'] == 'Proxmox DR' else (48 if nd['node_name'] == 'Proxmox' else (64 if 'nmsinfra' in nd['node_key'] else 16))),
                 'cpu_percent': 0.0,
                 'memory_percent': 0.0,
                 'memory_total_gb': 0.0,
@@ -4005,7 +4040,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     # Consolidate OLKVM workloads (nmsinfra and nmsebs) into a single Node-level record
     olkvm_workloads = [n for n in node_overview_data if n['node_name'] == 'OLKVM']
-    proxmox_nodes = [n for n in node_overview_data if n['node_name'] in ('Proxmox', 'Proxmox DR')]
+    proxmox_nodes = [n for n in node_overview_data if n['node_name'] in ('Proxmox', 'Proxmox HQ', 'Proxmox DR')]
 
     # Map hosted VMs / Workloads for Proxmox physical nodes
     for p_node in proxmox_nodes:
@@ -4200,7 +4235,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     if selected_node == 'All Nodes':
         filtered_nodes = node_overview_data
-    elif selected_node in ('OLKVM', 'Proxmox', 'Proxmox DR'):
+    elif selected_node in ('OLKVM', 'Proxmox', 'Proxmox HQ', 'Proxmox DR'):
         filtered_nodes = [n for n in node_overview_data if n['node_name'].lower() == selected_node.lower()]
     else:
         filtered_nodes = [n for n in node_overview_data if n['node_key'].lower() == selected_node.lower()]
@@ -4217,7 +4252,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         if d1['size_gb'] > 0:
             shared_storage_records.append({
                 'cluster': n['node_name'],
-                'storage_id': 'PBS-Backup' if n['node_name'] == 'Proxmox DR' else ('VMSAN' if n['node_name'] == 'Proxmox' else '/nmsddbkp'),
+                'storage_id': 'PBS' if n['node_name'] == 'Proxmox HQ' else ('PBS-Backup' if n['node_name'] == 'Proxmox DR' else ('VMSAN' if n['node_name'] == 'Proxmox' else '/nmsddbkp')),
                 'type_label': d1['type'],
                 'total_gb': d1['size_gb'],
                 'total_tb': round(d1['size_gb'] / 1024.0, 2),
@@ -4249,6 +4284,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             latest_updated = n['updated_at']
 
     prod_proxmox_nodes = [p for p in proxmox_nodes if p.get('node_name') == 'Proxmox']
+    hq_proxmox_nodes = [p for p in proxmox_nodes if p.get('node_name') == 'Proxmox HQ']
     dr_proxmox_node = next((p for p in proxmox_nodes if p.get('node_name') == 'Proxmox DR'), None)
 
     # 1. Proxmox Shared SAN pool (VMSAN)
@@ -4485,42 +4521,80 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                     'is_shared': (idx_d == 0),
                 })
 
-    # 9. Ceph DR Cluster Summary (job="ceph-dr", nmspvedrcluster)
-    ceph_dr_rec = None
-    try:
-        ceph_dr_rec = ServerHealth.objects.filter(
-            server__iexact='ceph-dr', date__gte=start_of_month, date__lt=next_month
-        ).order_by('-date', '-updated_at', '-id').first()
-        if not ceph_dr_rec:
-            ceph_dr_rec = ServerHealth.objects.filter(
-                server__iexact='ceph-dr', date__lt=next_month
+    # 8b. Proxmox HQ Pools (nmspvehq1..2: PBS, Ceph SSD, HQ HDD & Local Pools)
+    hq_cap_records = []
+    hq_active_src = next((p for p in hq_proxmox_nodes if p.get('has_data')), None)
+    if hq_active_src:
+        for idx_d, d in enumerate((hq_active_src['disk_1'], hq_active_src['disk_2'], hq_active_src['disk_3'])):
+            if d['size_gb'] > 0:
+                hq_cap_records.append({
+                    'month': hq_active_src.get('date') or latest_date,
+                    'date': hq_active_src.get('date') or latest_date,
+                    'updated_at': hq_active_src.get('updated_at') or latest_updated,
+                    'node_key': 'Proxmox HQ',
+                    'node_name': 'Proxmox HQ',
+                    'display_name': 'Proxmox HQ (nmspvehq1–2)',
+                    'hosted_systems': 'nmspvehq1, nmspvehq2',
+                    'storage_tier': d['type'],
+                    'capacity_gb': d['size_gb'],
+                    'used_gb': d['used_gb'],
+                    'free_gb': d['free_gb'],
+                    'used_percent': d['percent'],
+                    'growth_gb': d.get('delta_24h_gb'),
+                    'growth_percent': d.get('delta_24h_pct'),
+                    'delta_24h_gb': d.get('delta_24h_gb'),
+                    'delta_24h_percent': d.get('delta_24h_pct'),
+                    'runway_days': d.get('runway_days', 9999),
+                    'runway_text': d.get('runway_text', 'Stable'),
+                    'runway_badge': d.get('runway_badge', 'stable'),
+                    'has_data': True,
+                    'is_shared': (idx_d == 0),
+                })
+
+    # 9. Ceph Cluster Summaries (Ceph DR & Ceph HQ)
+    def _build_ceph_summary(server_key, label_prefix, default_cluster, allowed_scopes):
+        if selected_node not in allowed_scopes:
+            return None
+        c_rec = None
+        try:
+            c_rec = ServerHealth.objects.filter(
+                server__iexact=server_key, date__gte=start_of_month, date__lt=next_month
             ).order_by('-date', '-updated_at', '-id').first()
-    except Exception:
-        ceph_dr_rec = None
-    ceph_dr_summary = None
-    if ceph_dr_rec and selected_node in ('All Nodes', 'Proxmox DR', 'nmspvedr01'):
-        ceph_dr_summary = {
-            'cluster': 'nmspvedrcluster',
-            'status': ceph_dr_rec.status or 'Healthy',
-            'summary_text': ceph_dr_rec.hosted_systems or '',
-            'osds_up': int(ceph_dr_rec.connections or 0),
-            'osds_total': int(ceph_dr_rec.threads or 0),
-            'mons_up': int(ceph_dr_rec.slow_queries or 0),
-            'raw_total_gb': float(ceph_dr_rec.disk_1_size_gb or 0.0),
-            'raw_used_gb': float(ceph_dr_rec.disk_1_used_gb or 0.0),
-            'raw_percent': float(ceph_dr_rec.disk_1_percent or 0.0),
-            'hdd_total_gb': float(ceph_dr_rec.disk_2_size_gb or 0.0),
-            'hdd_used_gb': float(ceph_dr_rec.disk_2_used_gb or 0.0),
-            'hdd_percent': float(ceph_dr_rec.disk_2_percent or 0.0),
-            'ssd_total_gb': float(ceph_dr_rec.disk_3_size_gb or 0.0),
-            'ssd_used_gb': float(ceph_dr_rec.disk_3_used_gb or 0.0),
-            'ssd_percent': float(ceph_dr_rec.disk_3_percent or 0.0),
-            'updated_at': ceph_dr_rec.updated_at,
+            if not c_rec:
+                c_rec = ServerHealth.objects.filter(
+                    server__iexact=server_key, date__lt=next_month
+                ).order_by('-date', '-updated_at', '-id').first()
+        except Exception:
+            c_rec = None
+        if not c_rec:
+            return None
+        return {
+            'label': label_prefix,
+            'cluster': default_cluster,
+            'status': c_rec.status or 'Healthy',
+            'summary_text': c_rec.hosted_systems or '',
+            'osds_up': int(c_rec.connections or 0),
+            'osds_total': int(c_rec.threads or 0),
+            'mons_up': int(c_rec.slow_queries or 0),
+            'raw_total_gb': float(c_rec.disk_1_size_gb or 0.0),
+            'raw_used_gb': float(c_rec.disk_1_used_gb or 0.0),
+            'raw_percent': float(c_rec.disk_1_percent or 0.0),
+            'hdd_total_gb': float(c_rec.disk_2_size_gb or 0.0),
+            'hdd_used_gb': float(c_rec.disk_2_used_gb or 0.0),
+            'hdd_percent': float(c_rec.disk_2_percent or 0.0),
+            'ssd_total_gb': float(c_rec.disk_3_size_gb or 0.0),
+            'ssd_used_gb': float(c_rec.disk_3_used_gb or 0.0),
+            'ssd_percent': float(c_rec.disk_3_percent or 0.0),
+            'updated_at': c_rec.updated_at,
         }
+
+    ceph_dr_summary = _build_ceph_summary('ceph-dr', 'Ceph DR', 'nmspvedrcluster', ('All Nodes', 'Proxmox DR', 'nmspvedr01'))
+    ceph_hq_summary = _build_ceph_summary('ceph-hq', 'Ceph HQ', 'nmshqcluster', ('All Nodes', 'Proxmox HQ', 'nmspvehq1', 'nmspvehq2'))
+    ceph_summaries = [c for c in (ceph_hq_summary, ceph_dr_summary) if c]
 
     # Scope dispatch
     if selected_node == 'All Nodes':
-        for r in [vmsan_rec, nmsddbkp_rec, u01_rec, fra_rec, stage_rec, fmw_rec, pve_local_summary_rec] + dr_cap_records:
+        for r in [vmsan_rec, nmsddbkp_rec, u01_rec, fra_rec, stage_rec, fmw_rec, pve_local_summary_rec] + hq_cap_records + dr_cap_records:
             if r:
                 node_capacity_records.append(r)
     elif selected_node == 'OLKVM':
@@ -4531,6 +4605,8 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         for r in [vmsan_rec, pve_local_summary_rec]:
             if r:
                 node_capacity_records.append(r)
+    elif selected_node in ('Proxmox HQ', 'nmspvehq1', 'nmspvehq2'):
+        node_capacity_records.extend(hq_cap_records)
     elif selected_node in ('Proxmox DR', 'nmspvedr01'):
         node_capacity_records.extend(dr_cap_records)
     elif 'infra' in selected_node.lower():
@@ -4573,6 +4649,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 })
 
     active_nodes = [n for n in filtered_nodes if n['has_data']]
+    avg_node_up = 0.0
     if active_nodes:
         avg_node_up = round(sum(n['uptime_percent'] for n in active_nodes) / len(active_nodes), 2)
         kpi_node_uptime = f"{avg_node_up}%"
@@ -4590,6 +4667,8 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         kpi_compute_subtext = "OLKVM & Proxmox compute"
     elif selected_node == 'Proxmox':
         kpi_compute_subtext = "Proxmox cluster compute"
+    elif selected_node == 'Proxmox HQ':
+        kpi_compute_subtext = "Proxmox HQ compute"
     elif selected_node == 'Proxmox DR':
         kpi_compute_subtext = "Proxmox DR compute"
     elif selected_node == 'OLKVM':
@@ -4642,6 +4721,8 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             )
         elif selected_node == 'Proxmox':
             month_qs = month_qs.filter(Q(node_name__iexact='Proxmox') | Q(server__icontains='pvenode'))
+        elif selected_node == 'Proxmox HQ':
+            month_qs = month_qs.filter(Q(node_name__iexact='Proxmox HQ') | Q(server__icontains='nmspvehq'))
         elif selected_node == 'Proxmox DR':
             month_qs = month_qs.filter(Q(node_name__iexact='Proxmox DR') | Q(server__icontains='nmspvedr'))
         elif selected_node != 'All Nodes':
@@ -4786,14 +4867,15 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             return False
         return True
 
-    if ceph_dr_summary and ceph_dr_summary['status'] in ('Warning', 'Critical') and _is_fresh_ts(ceph_dr_summary.get('updated_at')):
-        node_attention_items.append({
-            'type': 'danger' if ceph_dr_summary['status'] == 'Critical' else 'warning',
-            'message': f"<strong>Ceph DR ({ceph_dr_summary['cluster']}):</strong> {ceph_dr_summary['summary_text']}"
-        })
+    for ceph_s in ceph_summaries:
+        if ceph_s['status'] in ('Warning', 'Critical') and _is_fresh_ts(ceph_s.get('updated_at')):
+            node_attention_items.append({
+                'type': 'danger' if ceph_s['status'] == 'Critical' else 'warning',
+                'message': f"<strong>{ceph_s['label']} ({ceph_s['cluster']}):</strong> {ceph_s['summary_text']}"
+            })
     seen_backup_clusters = set()
     for n in filtered_nodes:
-        display_label = f"OLKVM ({n['hosted_systems']})" if n['node_name'] == 'OLKVM' else (f"Proxmox DR ({n['display_name']})" if n['node_name'] == 'Proxmox DR' else f"Proxmox ({n['display_name']})")
+        display_label = f"OLKVM ({n['hosted_systems']})" if n['node_name'] == 'OLKVM' else (f"{n['node_name']} ({n['display_name']})" if n['node_name'].startswith('Proxmox') else n['display_name'])
         if not n['has_data']:
             node_attention_items.append({
                 'type': 'warning',
@@ -4804,7 +4886,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         if not _is_fresh_ts(n.get('updated_at')):
             continue
 
-        if n['node_name'] in ('Proxmox', 'Proxmox DR') and int(n.get('slow_queries') or 0) > 0:
+        if n['node_name'] in ('Proxmox', 'Proxmox HQ', 'Proxmox DR') and int(n.get('slow_queries') or 0) > 0:
             if n['node_name'] not in seen_backup_clusters:
                 seen_backup_clusters.add(n['node_name'])
                 node_attention_items.append({
@@ -4963,6 +5045,8 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         'vm_fleet_sparkline': vm_fleet_sparkline,
         'node_trend_series_json': node_trend_series_json,
         'ceph_dr_summary': ceph_dr_summary,
+        'ceph_hq_summary': ceph_hq_summary,
+        'ceph_summaries': ceph_summaries,
         'shared_storage_records': shared_storage_records,
         'node_capacity_records': node_capacity_records,
         'kpi_node_uptime': kpi_node_uptime,
@@ -5396,10 +5480,12 @@ def server_health_list(request):
                 })
 
             # 2. Add Proxmox nodes
-            if selected_node in ['All Nodes', 'Proxmox', 'Proxmox DR'] or selected_node.startswith('pvenode') or selected_node.startswith('nmspvedr'):
+            if selected_node in ['All Nodes', 'Proxmox', 'Proxmox HQ', 'Proxmox DR'] or selected_node.startswith(('pvenode', 'nmspvedr', 'nmspvehq')):
                 for p_rec in proxmox_recs:
                     pserver = (p_rec.server or '').lower()
-                    if selected_node == 'Proxmox' and ('nmspvedr' in pserver or 'ceph-dr' in pserver):
+                    if selected_node == 'Proxmox' and ('nmspvedr' in pserver or 'nmspvehq' in pserver or 'ceph-' in pserver):
+                        continue
+                    if selected_node == 'Proxmox HQ' and 'nmspvehq' not in pserver and 'ceph-hq' not in pserver:
                         continue
                     if selected_node == 'Proxmox DR' and 'nmspvedr' not in pserver and 'ceph-dr' not in pserver:
                         continue

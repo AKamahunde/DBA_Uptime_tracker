@@ -390,6 +390,7 @@
                     <option value="All Nodes" {% if selected_node == 'All Nodes' %}selected{% endif %}>All Nodes</option>
                     <option value="OLKVM" {% if selected_node == 'OLKVM' %}selected{% endif %}>OLKVM</option>
                     <option value="Proxmox" {% if selected_node == 'Proxmox' %}selected{% endif %}>Proxmox</option>
+                    <option value="Proxmox HQ" {% if selected_node == 'Proxmox HQ' %}selected{% endif %}>Proxmox HQ</option>
                     <option value="Proxmox DR" {% if selected_node == 'Proxmox DR' %}selected{% endif %}>Proxmox DR</option>
                 </select>
 
@@ -1088,18 +1089,20 @@
         <div class="bento-card bento-col-6">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor &amp; Ceph DR Storage</h3>
-                    <div style="font-size: 0.74rem; color: #64748b;">Host memory &amp; Ceph DR pool utilization (80% threshold marker)</div>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor &amp; Ceph Storage</h3>
+                    <div style="font-size: 0.74rem; color: #64748b;">Host memory &amp; Ceph cluster pool utilization (80% threshold marker)</div>
                 </div>
-                {% if ceph_dr_summary %}
-                    <span class="status-pill {% if ceph_dr_summary.status == 'Healthy' %}pill-green{% elif ceph_dr_summary.status == 'Critical' %}pill-red{% else %}pill-amber{% endif %}">
-                        Ceph {{ ceph_dr_summary.osds_up }}/{{ ceph_dr_summary.osds_total }} OSDs
+                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                {% for cs in ceph_summaries %}
+                    <span class="status-pill {% if cs.status == 'Healthy' %}pill-green{% elif cs.status == 'Critical' %}pill-red{% else %}pill-amber{% endif %}">
+                        {{ cs.label }} {{ cs.osds_up }}/{{ cs.osds_total }} OSDs
                     </span>
-                {% endif %}
+                {% endfor %}
+                </div>
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                {% for n in filtered_nodes|slice:":4" %}
+                {% for n in filtered_nodes %}
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
                             <span style="font-weight: 700; color: #1e293b;">
@@ -1115,28 +1118,28 @@
                     </div>
                 {% endfor %}
 
-                {% if ceph_dr_summary %}
+                {% for cs in ceph_summaries %}
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
-                            <span style="font-weight: 700; color: #1e293b;">Ceph DR SSD Pool <span style="font-weight: 500; color: #64748b;">&bull; {{ ceph_dr_summary.ssd_used_gb }} / {{ ceph_dr_summary.ssd_total_gb }} GB</span></span>
-                            <strong class="tabular-nums" style="color: {% if ceph_dr_summary.ssd_percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ ceph_dr_summary.ssd_percent }}%</strong>
+                            <span style="font-weight: 700; color: #1e293b;">{{ cs.label }} SSD Pool <span style="font-weight: 500; color: #64748b;">&bull; {{ cs.ssd_used_gb }} / {{ cs.ssd_total_gb }} GB</span></span>
+                            <strong class="tabular-nums" style="color: {% if cs.ssd_percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ cs.ssd_percent }}%</strong>
                         </div>
                         <div class="bar-track">
-                            <div class="bar-fill" style="width: {{ ceph_dr_summary.ssd_percent }}%; background: {% if ceph_dr_summary.ssd_percent >= 90 %}#dc2626{% elif ceph_dr_summary.ssd_percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                            <div class="bar-fill" style="width: {{ cs.ssd_percent }}%; background: {% if cs.ssd_percent >= 90 %}#dc2626{% elif cs.ssd_percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
                             <div class="bar-tick" style="left: 80%;"></div>
                         </div>
                     </div>
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
-                            <span style="font-weight: 700; color: #1e293b;">Ceph DR HDD Pool <span style="font-weight: 500; color: #64748b;">&bull; {{ ceph_dr_summary.hdd_used_gb }} / {{ ceph_dr_summary.hdd_total_gb }} GB</span></span>
-                            <strong class="tabular-nums" style="color: {% if ceph_dr_summary.hdd_percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ ceph_dr_summary.hdd_percent }}%</strong>
+                            <span style="font-weight: 700; color: #1e293b;">{{ cs.label }} HDD Pool <span style="font-weight: 500; color: #64748b;">&bull; {{ cs.hdd_used_gb }} / {{ cs.hdd_total_gb }} GB</span></span>
+                            <strong class="tabular-nums" style="color: {% if cs.hdd_percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ cs.hdd_percent }}%</strong>
                         </div>
                         <div class="bar-track">
-                            <div class="bar-fill" style="width: {{ ceph_dr_summary.hdd_percent }}%; background: {% if ceph_dr_summary.hdd_percent >= 90 %}#dc2626{% elif ceph_dr_summary.hdd_percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                            <div class="bar-fill" style="width: {{ cs.hdd_percent }}%; background: {% if cs.hdd_percent >= 90 %}#dc2626{% elif cs.hdd_percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
                             <div class="bar-tick" style="left: 80%;"></div>
                         </div>
                     </div>
-                {% endif %}
+                {% endfor %}
             </div>
         </div>
 
@@ -1276,7 +1279,7 @@
                     <tr>
                         <td>
                             <div style="font-weight: 700; color: #00205B;">{% if node.node_name == 'OLKVM' %}OLKVM{% else %}{{ node.display_name }}{% endif %}</div>
-                            <div style="font-size: 0.7rem; color: #94a3b8;">{% if node.node_name == 'OLKVM' %}Host Cluster{% elif node.node_name == 'Proxmox DR' %}Proxmox VE DR Node{% else %}Proxmox VE Node{% endif %}</div>
+                            <div style="font-size: 0.7rem; color: #94a3b8;">{% if node.node_name == 'OLKVM' %}Host Cluster{% elif node.node_name == 'Proxmox HQ' %}Proxmox VE HQ Node{% elif node.node_name == 'Proxmox DR' %}Proxmox VE DR Node{% else %}Proxmox VE Node{% endif %}</div>
                         </td>
                         <td>
                             <div style="display: flex; flex-direction: column; gap: 0.2rem;">
