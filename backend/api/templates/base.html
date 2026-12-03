@@ -186,15 +186,18 @@
         }
         .sidebar.collapsed .sb-collapse-btn {
             display: inline-flex;
+            position: static;
+            transform: none;
             width: 36px;
             height: 26px;
             border-radius: 8px;
         }
 
         .sb-brand-row {
+            position: relative;
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: center;
             gap: 0.5rem;
             padding-bottom: 0.85rem;
             margin-bottom: 0.85rem;
@@ -203,8 +206,10 @@
         .sb-brand {
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 0.65rem;
             text-decoration: none;
+            text-align: center;
             min-width: 0;
         }
         .sb-logo-mark {
@@ -239,6 +244,10 @@
             text-overflow: ellipsis;
         }
         .sb-collapse-btn {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(calc(-50% - 0.425rem));
             width: 28px;
             height: 28px;
             border-radius: 8px;
