@@ -524,24 +524,24 @@
                     <span class="status-pill pill-green tabular-nums">{{ db_conn_sparkline.util_pct }}% Pool</span>
                 </div>
 
-                <div style="margin: 0.4rem 0;">
-                    <svg viewBox="0 0 320 76" style="width: 100%; height: auto; display: block;">
+                <div style="margin: 0.35rem 0;">
+                    {% if db_conn_sparkline.mode_caption %}
+                        <div style="font-size: 0.68rem; color: #64748b; margin-bottom: 0.25rem;">{{ db_conn_sparkline.mode_caption }}</div>
+                    {% endif %}
+                    <svg viewBox="0 0 320 92" style="width: 100%; height: auto; display: block;">
                         {% if db_conn_sparkline.bars %}
-                        <line x1="8" y1="72" x2="312" y2="72" stroke="#f1f5f9" stroke-width="1.2" />
+                        <line x1="8" y1="76" x2="312" y2="76" stroke="#e2e8f0" stroke-width="1" />
                         {% for b in db_conn_sparkline.bars %}
-                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_last %}fill-opacity="0.45"{% endif %}>
+                        <text x="{{ b.cx }}" y="{{ b.value_y }}" text-anchor="middle" font-size="9.5" font-weight="700" fill="{% if b.val_disp == 0 %}#94a3b8{% else %}#00205B{% endif %}">{{ b.val_disp }}</text>
+                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_categorical and not b.is_last %}fill-opacity="0.45"{% endif %}>
                             <title>{{ b.title }}</title>
                         </rect>
+                        <text x="{{ b.cx }}" y="{{ b.label_y }}" text-anchor="middle" font-size="9" font-weight="600" fill="#64748b">{{ b.short_label }}</text>
                         {% endfor %}
                         {% else %}
-                        <line x1="10" y1="55" x2="310" y2="55" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
+                        <line x1="10" y1="65" x2="310" y2="65" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
                         {% endif %}
                     </svg>
-                </div>
-
-                <div style="display: flex; gap: 0.5rem;">
-                    <a href="{% url 'server_health_list' %}" class="btn btn-primary" style="flex: 1; padding: 0.42rem 0.7rem; font-size: 0.75rem;">DB Health</a>
-                    <a href="{% url 'replication_list' %}" class="btn" style="flex: 1; padding: 0.42rem 0.7rem; font-size: 0.75rem; background: #f1f5f9; color: #00205B;">Replication</a>
                 </div>
             </div>
 
@@ -1025,23 +1025,21 @@
                 </div>
 
                 <div style="margin: 0.25rem 0;">
-                    <svg viewBox="0 0 320 76" style="width: 100%; height: auto; display: block;">
+                    <div style="font-size: 0.68rem; color: #64748b; margin-bottom: 0.2rem;">Top active VMs by RAM %</div>
+                    <svg viewBox="0 0 320 92" style="width: 100%; height: auto; display: block;">
                         {% if vm_fleet_sparkline.bars %}
-                        <line x1="8" y1="72" x2="312" y2="72" stroke="#f1f5f9" stroke-width="1.2" />
+                        <line x1="8" y1="76" x2="312" y2="76" stroke="#e2e8f0" stroke-width="1" />
                         {% for b in vm_fleet_sparkline.bars %}
-                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_last and b.color == '#5A7B9C' %}fill-opacity="0.45"{% endif %}>
+                        <text x="{{ b.cx }}" y="{{ b.value_y }}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#00205B">{{ b.val_disp }}%</text>
+                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_last and b.color == '#5A7B9C' %}fill-opacity="0.55"{% endif %}>
                             <title>{{ b.title }}</title>
                         </rect>
+                        <text x="{{ b.cx }}" y="{{ b.label_y }}" text-anchor="middle" font-size="8.2" font-weight="600" fill="#64748b">{{ b.short_label }}</text>
                         {% endfor %}
                         {% else %}
-                        <line x1="10" y1="55" x2="310" y2="55" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
+                        <line x1="10" y1="65" x2="310" y2="65" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
                         {% endif %}
                     </svg>
-                </div>
-
-                <div style="display: flex; gap: 0.5rem;">
-                    <a href="{% url 'server_health_list' %}?tab=vms" class="btn btn-primary" style="flex: 1; padding: 0.42rem 0.7rem; font-size: 0.75rem;">VM Logs</a>
-                    <a href="{% url 'capacity_list' %}?tab=infrastructure" class="btn" style="flex: 1; padding: 0.42rem 0.7rem; font-size: 0.75rem; background: #f1f5f9; color: #00205B;">Capacity</a>
                 </div>
             </div>
 

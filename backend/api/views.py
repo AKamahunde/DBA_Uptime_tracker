@@ -873,32 +873,48 @@ def _build_db_summary_narrative(filtered_data, selected_db, period_display, star
     return lede_text, watch_item_text, avg_mttr
 
 
-def _build_sparkline_geometry(values, width=320, height=74, pad_x=10, pad_y=10, labels=None, warn_pct=None, crit_pct=None, unit=""):
-    """Compute SVG mini-bar and sparkline geometry for a numeric series."""
+def _build_sparkline_geometry(values, width=320, height=92, pad_x=10, pad_y=10, labels=None, short_labels=None, bar_colors=None, warn_pct=None, crit_pct=None, unit="", max_bars=12):
+    """Compute SVG mini-bar and sparkline geometry with x-axis and value labels."""
     raw_vals = []
     raw_labels = []
+    raw_short = []
+    raw_colors = []
     for idx, v in enumerate(values or []):
         try:
             raw_vals.append(float(v))
-            raw_labels.append(labels[idx] if labels and idx < len(labels) else f"Sample {idx + 1}")
+            lbl = labels[idx] if labels and idx < len(labels) else f"Sample {idx + 1}"
+            raw_labels.append(lbl)
+            s_lbl = short_labels[idx] if short_labels and idx < len(short_labels) else str(lbl)[:6]
+            raw_short.append(s_lbl)
+            raw_colors.append(bar_colors[idx] if bar_colors and idx < len(bar_colors) else None)
         except (TypeError, ValueError):
             pass
 
-    bar_slice = raw_vals[-14:]
-    bar_label_slice = raw_labels[-14:]
+    bar_slice = raw_vals[-max_bars:]
+    bar_label_slice = raw_labels[-max_bars:]
+    bar_short_slice = raw_short[-max_bars:]
+    bar_color_slice = raw_colors[-max_bars:]
     bars = []
+    baseline_y = height - 16.0
     if bar_slice:
         n_bars = len(bar_slice)
         b_max = max(max(bar_slice), 1.0)
         slot_w = max(1.0, (width - 2 * pad_x) / n_bars)
-        bar_w = round(min(22.0, max(8.0, slot_w * 0.66)), 1)
+        bar_w = round(min(28.0, max(10.0, slot_w * 0.56)), 1)
         bar_rx = round(min(6.0, bar_w / 2.0), 1)
-        usable_h = max(8.0, height - 10.0)
+        usable_h = max(12.0, baseline_y - 16.0)
         for i, bval in enumerate(bar_slice):
-            bh = round(max(6.0, (max(0.0, bval) / b_max) * usable_h), 1)
+            is_zero = (max(0.0, bval) <= 0.0)
+            bh = 3.0 if is_zero else round(max(6.0, (bval / b_max) * usable_h), 1)
             bx = round(pad_x + i * slot_w + (slot_w - bar_w) / 2.0, 1)
-            by = round(height - bh - 2.0, 1)
-            if crit_pct is not None and bval >= crit_pct:
+            by = round(baseline_y - bh, 1)
+            cx = round(bx + bar_w / 2.0, 1)
+            custom_c = bar_color_slice[i]
+            if is_zero:
+                color = "#cbd5e1"
+            elif custom_c:
+                color = custom_c
+            elif crit_pct is not None and bval >= crit_pct:
                 color = "#dc2626"
             elif warn_pct is not None and bval >= warn_pct:
                 color = "#F2A900"
@@ -913,9 +929,16 @@ def _build_sparkline_geometry(values, width=320, height=74, pad_x=10, pad_y=10, 
                 'w': bar_w,
                 'h': bh,
                 'rx': bar_rx,
+                'cx': cx,
+                'value_y': round(by - 4.0, 1),
+                'label_y': round(height - 3.0, 1),
+                'baseline_y': baseline_y,
+                'val_disp': val_disp,
+                'short_label': bar_short_slice[i],
                 'color': color,
                 'title': f"{bar_label_slice[i]}: {val_disp}{unit}",
                 'is_last': i == n_bars - 1,
+                'is_categorical': bool(custom_c),
             })
 
     clean_vals = list(raw_vals)
@@ -1421,23 +1444,61 @@ def dashboard(request):
         'sla_target': target_sla_val,
     })
 
-    db_engines = ['Oracle', 'MySQL', 'MS SQL Server', 'PostgreSQL']
-    conn_qs = ServerHealth.objects.filter(
-        database__in=db_engines,
-        date__range=(start_date, end_date),
-    ).order_by('-date', '-created_at')
-    if selected_db != 'All Databases':
-        conn_qs = conn_qs.filter(database__iexact=selected_db)
-    conn_samples = list(reversed(list(conn_qs.values_list('connections', 'max_connections')[:16])))
-    if not conn_samples:
-        fallback_qs = ServerHealth.objects.filter(
-            database__in=db_engines,
-            date__lte=end_date,
+    if selected_db == 'All Databases':
+        engine_code_map = {
+            'Oracle': ('ORA', '#00205B'),
+            'MySQL': ('MY', '#70B300'),
+            'MS SQL Server': ('MS', '#F2A900'),
+            'PostgreSQL': ('PG', '#1d4ed8'),
+        }
+        eng_vals = []
+        eng_labels = []
+        eng_short = []
+        eng_colors = []
+        for item in dashboard_data:
+            db_lbl = item['database']
+            short_c, eng_c = engine_code_map.get(db_lbl, (db_lbl[:3].upper(), '#00205B'))
+            eng_vals.append(float(item.get('connections', 0) or 0))
+            eng_labels.append(f"{db_lbl} ({int(item.get('connections', 0) or 0)}/{int(item.get('max_connections', 0) or 0)})")
+            eng_short.append(short_c)
+            eng_colors.append(eng_c)
+        db_conn_sparkline = _build_sparkline_geometry(
+            eng_vals,
+            width=320,
+            height=92,
+            labels=eng_labels,
+            short_labels=eng_short,
+            bar_colors=eng_colors,
+            unit=" conn",
+            max_bars=4,
+        )
+        db_conn_sparkline['mode_caption'] = 'Active sessions by database engine'
+    else:
+        conn_qs = ServerHealth.objects.filter(
+            database__iexact=selected_db,
+            date__range=(start_date, end_date),
         ).order_by('-date', '-created_at')
-        if selected_db != 'All Databases':
-            fallback_qs = fallback_qs.filter(database__iexact=selected_db)
-        conn_samples = list(reversed(list(fallback_qs.values_list('connections', 'max_connections')[:16])))
-    db_conn_sparkline = _build_sparkline_geometry([float(c or 0) for c, _m in conn_samples], width=320, height=74, unit=" conn")
+        if not conn_qs.exists():
+            conn_qs = ServerHealth.objects.filter(
+                database__iexact=selected_db,
+                date__lte=end_date,
+            ).order_by('-date', '-created_at')
+        daily_conn_map = {}
+        for d_val, c_val in conn_qs.values_list('date', 'connections')[:60]:
+            c_num = float(c_val or 0)
+            if d_val not in daily_conn_map or c_num > daily_conn_map[d_val]:
+                daily_conn_map[d_val] = c_num
+        sorted_days = sorted(daily_conn_map.keys())[-8:]
+        db_conn_sparkline = _build_sparkline_geometry(
+            [daily_conn_map[d] for d in sorted_days],
+            width=320,
+            height=92,
+            labels=[f"{selected_db} ({d.strftime('%d %b')})" for d in sorted_days],
+            short_labels=[d.strftime('%d/%m') for d in sorted_days],
+            unit=" conn",
+            max_bars=8,
+        )
+        db_conn_sparkline['mode_caption'] = f'Daily peak {selected_db} sessions'
     total_active_conns = sum(int(item.get('connections', 0) or 0) for item in filtered_dashboard_data)
     total_max_conns = sum(int(item.get('max_connections', 0) or 0) for item in filtered_dashboard_data)
     db_conn_sparkline.update({
@@ -4844,15 +4905,38 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         vm['peak_pct'] = round(max(mem_p, cpu_p), 1)
         vm['peak_metric'] = 'RAM' if mem_p >= cpu_p else 'CPU'
 
-    active_vms_for_bars = [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off'][:14]
+    active_vms_for_bars = sorted(
+        [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off' and vm.get('has_data')],
+        key=lambda vm: float(vm.get('memory_percent', 0) or 0),
+        reverse=True,
+    )[:8]
     if active_vms_for_bars:
+        vm_label_map = {
+            'nickledbdrclone': 'drclon',
+            'nickledbdr': 'nkdbdr',
+            'nicklemysql': 'nkmysql',
+            'ccisprod_db': 'ccisdb',
+            'ccis-vm': 'ccisvm',
+            'monitoringvm': 'monit',
+            'jumphostvm': 'jump',
+            'databasevm': 'dbvm',
+            'tomcatvm': 'tomcat',
+            'nmsinfra': 'nmsinf',
+            'nmsebs': 'nmsebs',
+            'test-odkx': 'odkx',
+        }
         vm_bar_vals = [float(vm.get('memory_percent', 0) or 0) for vm in active_vms_for_bars]
         vm_bar_labels = [f"{vm.get('display_name', 'VM')} RAM" for vm in active_vms_for_bars]
+        vm_short_labels = [
+            vm_label_map.get((vm.get('vm_key') or vm.get('short_name') or '').lower(), (vm.get('short_name') or vm.get('display_name') or 'VM').split()[0][:6])
+            for vm in active_vms_for_bars
+        ]
     else:
-        vm_bar_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes]
-        vm_bar_labels = [f"{n.get('display_name', n.get('node_name', 'Node'))} RAM" for n in active_nodes]
+        vm_bar_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes[:8]]
+        vm_bar_labels = [f"{n.get('display_name', n.get('node_name', 'Node'))} RAM" for n in active_nodes[:8]]
+        vm_short_labels = [(n.get('display_name') or n.get('node_name') or 'Node')[:6] for n in active_nodes[:8]]
     vm_fleet_sparkline = _build_sparkline_geometry(
-        vm_bar_vals, width=320, height=74, labels=vm_bar_labels, warn_pct=80.0, crit_pct=90.0, unit="%"
+        vm_bar_vals, width=320, height=92, labels=vm_bar_labels, short_labels=vm_short_labels, warn_pct=80.0, crit_pct=90.0, unit="%", max_bars=8
     )
 
     return {
