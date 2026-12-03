@@ -145,10 +145,16 @@
             display: block !important;
         }
         .sidebar.collapsed .sb-brand-row {
+            flex-direction: column;
+            align-items: center;
             justify-content: center;
+            gap: 0.55rem;
         }
         .sidebar.collapsed .sb-collapse-btn {
-            display: none;
+            display: inline-flex;
+            width: 36px;
+            height: 26px;
+            border-radius: 8px;
         }
 
         .sb-brand-row {
@@ -702,7 +708,7 @@
                             <div class="sb-subtitle">DB &amp; Infra Monitor</div>
                         </div>
                     </a>
-                    <button type="button" class="sb-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse / Expand Sidebar">&#8644;</button>
+                    <button type="button" id="sbCollapseBtn" class="sb-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse / Expand Sidebar" aria-label="Collapse or expand sidebar">&#8644;</button>
                 </div>
 
                 {% if user.is_admin or perms.api.view_databasedashboard or perms.api.view_infrastructuredashboard %}
@@ -864,10 +870,19 @@
     </div>
 
     <script>
+        function syncSidebarToggleLabel(sb) {
+            const btn = document.getElementById('sbCollapseBtn');
+            if (!btn || !sb) return;
+            const isCollapsed = sb.classList.contains('collapsed');
+            btn.title = isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar';
+            btn.setAttribute('aria-label', isCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
+            btn.innerHTML = isCollapsed ? '&#9656;&#9656;' : '&#8644;';
+        }
         function toggleSidebarCollapse() {
             const sb = document.getElementById('appSidebar');
             if (!sb) return;
             sb.classList.toggle('collapsed');
+            syncSidebarToggleLabel(sb);
             try {
                 localStorage.setItem('dims_sidebar_collapsed', sb.classList.contains('collapsed') ? '1' : '0');
             } catch (e) {}
@@ -885,6 +900,7 @@
                         sb.classList.add('collapsed');
                     }
                 } catch (e) {}
+                syncSidebarToggleLabel(sb);
             }
 
             // Highlight active sidebar link based on current URL
