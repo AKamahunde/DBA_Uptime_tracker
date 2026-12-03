@@ -1085,16 +1085,22 @@
                     <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor &amp; Ceph Storage</h3>
                     <div style="font-size: 0.74rem; color: #64748b;">Host memory &amp; Ceph cluster pool utilization (80% threshold marker)</div>
                 </div>
-                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
                 {% for cs in ceph_summaries %}
                     <span class="status-pill {% if cs.status == 'Healthy' %}pill-green{% elif cs.status == 'Critical' %}pill-red{% else %}pill-amber{% endif %}">
                         {{ cs.label }} {{ cs.osds_up }}/{{ cs.osds_total }} OSDs
                     </span>
                 {% endfor %}
+                {% if ceph_summaries %}
+                    <div class="pill-group">
+                        <button type="button" onclick="switchInfraCapTab('host', this)" class="pill-tab infra-cap-tab active">Host RAM</button>
+                        <button type="button" onclick="switchInfraCapTab('ceph', this)" class="pill-tab infra-cap-tab">Ceph Pools</button>
+                    </div>
+                {% endif %}
                 </div>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <div id="infraCapHost" style="display: flex; flex-direction: column; gap: 0.75rem;">
                 {% for n in filtered_nodes %}
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
@@ -1110,7 +1116,10 @@
                         </div>
                     </div>
                 {% endfor %}
+            </div>
 
+            {% if ceph_summaries %}
+            <div id="infraCapCeph" class="ws-hidden" style="display: flex; flex-direction: column; gap: 0.75rem;">
                 {% for cs in ceph_summaries %}
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
@@ -1134,6 +1143,7 @@
                     </div>
                 {% endfor %}
             </div>
+            {% endif %}
         </div>
 
         <!-- Right (6/12): Top Resource Consumers (Guest VMs) -->
@@ -1167,21 +1177,25 @@
         </div>
     </div>
 
-    <!-- INFRA BENTO ROW 3: Tabbed Inventory Table (Guest VMs <-> Host Nodes) -->
+    <!-- INFRA BENTO ROW 3: Tabbed Inventory Table (Host Clusters <-> Guest VMs) -->
     <div class="bento-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; flex-wrap: wrap; gap: 0.75rem;">
             <div>
                 <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #00205B;">Infrastructure Inventory &amp; Utilization</h3>
-                <div style="font-size: 0.74rem; color: #64748b;">Switch between live Guest Virtual Machines and Host Hypervisor capacity records</div>
+                <div style="font-size: 0.74rem; color: #64748b;">Click a cluster row to scope the dashboard, or switch to Guest VMs for full VM search</div>
             </div>
             <div class="pill-group">
-                <button type="button" onclick="switchInfraTable('vms', this)" class="pill-tab infra-tbl-tab active">Guest VMs ({{ guest_vms_summary|length }})</button>
-                <button type="button" onclick="switchInfraTable('nodes', this)" class="pill-tab infra-tbl-tab">Host Nodes ({{ filtered_nodes|length }})</button>
+                <button type="button" onclick="switchInfraTable('nodes', this)" class="pill-tab infra-tbl-tab active">Host Clusters ({{ filtered_nodes|length }})</button>
+                <button type="button" onclick="switchInfraTable('vms', this)" class="pill-tab infra-tbl-tab">Guest VMs ({{ guest_vms_summary|length }})</button>
             </div>
         </div>
 
         <!-- Guest VMs Table -->
-        <div id="infraTblVms" style="overflow-x: auto;">
+        <div id="infraTblVms" class="ws-hidden" style="overflow-x: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
+                <input id="infraVmSearch" type="search" placeholder="Filter VMs by name, host, cluster, role, or status..." oninput="filterInfraVms(this.value)" aria-label="Filter Guest VMs" style="flex: 1 1 260px; max-width: 380px; padding: 0.42rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 0.78rem; color: #0f172a; background: #f8fafc; outline: none;">
+                <span id="infraVmMatchCount" style="font-size: 0.74rem; color: #64748b;">Showing {{ guest_vms_summary|length }} of {{ guest_vms_summary|length }} VMs</span>
+            </div>
             <table class="bento-table">
                 <thead>
                     <tr>
@@ -1197,7 +1211,7 @@
                 </thead>
                 <tbody>
                     {% for vm in guest_vms_summary %}
-                    <tr>
+                    <tr class="infra-vm-row" data-search="{{ vm.display_name|lower }} {{ vm.vmid|default:''|lower }} {{ vm.host_node|lower }} {{ vm.cluster|lower }} {{ vm.role|lower }} {{ vm.status|lower }}">
                         <td>
                             <div style="font-weight: 700; color: #00205B;">{{ vm.display_name }}</div>
                             {% if vm.vmid and vm.vmid != 'N/A (OLKVM)' %}
@@ -1248,16 +1262,17 @@
                     {% empty %}
                     <tr><td colspan="8" style="text-align: center; color: #94a3b8; padding: 1.5rem;">No virtual machines found for the selected node scope.</td></tr>
                     {% endfor %}
+                    <tr id="infraVmNoMatch" class="ws-hidden"><td colspan="8" style="text-align: center; color: #94a3b8; padding: 1.5rem;">No virtual machines match your search filter.</td></tr>
                 </tbody>
             </table>
         </div>
 
-        <!-- Host Nodes Capacity & Performance Table -->
-        <div id="infraTblNodes" class="ws-hidden" style="overflow-x: auto;">
+        <!-- Host Clusters Capacity & Performance Table -->
+        <div id="infraTblNodes" style="overflow-x: auto;">
             <table class="bento-table">
                 <thead>
                     <tr>
-                        <th>Hypervisor Node</th>
+                        <th>Hypervisor Cluster</th>
                         <th>Hosted Workloads</th>
                         <th style="text-align: center;">Uptime SLA</th>
                         <th style="text-align: center;">Down / Inc</th>
@@ -1269,7 +1284,7 @@
                 </thead>
                 <tbody>
                     {% for node in filtered_nodes %}
-                    <tr>
+                    <tr onclick="goNodeScope('{{ node.node_name|escapejs }}');" style="cursor: pointer;" title="Scope dashboard to {{ node.display_name }}">
                         <td>
                             <div style="font-weight: 700; color: #00205B;">{% if node.node_name == 'OLKVM' %}OLKVM{% else %}{{ node.display_name }}{% endif %}</div>
                             <div style="font-size: 0.7rem; color: #94a3b8;">{% if node.node_name == 'OLKVM' %}Host Cluster{% elif node.node_name == 'Proxmox HQ' %}Proxmox VE HQ Cluster ({{ node.hosted_systems }}){% elif node.node_name == 'Proxmox DR' %}Proxmox VE DR Node ({{ node.hosted_systems }}){% else %}Proxmox VE Cluster ({{ node.hosted_systems }}){% endif %}</div>
@@ -1592,11 +1607,34 @@
         }
     });
 
+    function switchInfraCapTab(kind, btn) {
+        document.querySelectorAll('.infra-cap-tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        document.getElementById('infraCapHost')?.classList.toggle('ws-hidden', kind !== 'host');
+        document.getElementById('infraCapCeph')?.classList.toggle('ws-hidden', kind !== 'ceph');
+    }
+
     function switchInfraTable(kind, btn) {
         document.querySelectorAll('.infra-tbl-tab').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         document.getElementById('infraTblVms')?.classList.toggle('ws-hidden', kind !== 'vms');
         document.getElementById('infraTblNodes')?.classList.toggle('ws-hidden', kind !== 'nodes');
+    }
+
+    function filterInfraVms(query) {
+        const needle = (query || '').trim().toLowerCase();
+        const rows = document.querySelectorAll('#infraTblVms .infra-vm-row');
+        let shown = 0;
+        rows.forEach(row => {
+            const hay = row.dataset.search || '';
+            const match = !needle || hay.indexOf(needle) !== -1;
+            row.classList.toggle('ws-hidden', !match);
+            if (match) shown++;
+        });
+        const countEl = document.getElementById('infraVmMatchCount');
+        if (countEl) countEl.textContent = `Showing ${shown} of ${rows.length} VMs`;
+        const noMatch = document.getElementById('infraVmNoMatch');
+        if (noMatch) noMatch.classList.toggle('ws-hidden', shown > 0 || rows.length === 0);
     }
 
     function openExportModal() {
@@ -1658,6 +1696,14 @@
         const url = new URL(window.location.href);
         url.searchParams.set('database_select', dbName);
         url.searchParams.set('tab', 'databases');
+        window.location.href = url.pathname + '?' + url.searchParams.toString();
+        return false;
+    }
+
+    function goNodeScope(nodeName) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('node_select', nodeName);
+        url.searchParams.set('tab', 'infrastructure');
         window.location.href = url.pathname + '?' + url.searchParams.toString();
         return false;
     }

@@ -5181,7 +5181,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off'],
         key=lambda vm: max(float(vm.get('memory_percent', 0) or 0), float(vm.get('cpu_percent', 0) or 0)),
         reverse=True,
-    )[:10]
+    )[:5]
     for vm in top_guest_vms:
         mem_p = float(vm.get('memory_percent', 0) or 0)
         cpu_p = float(vm.get('cpu_percent', 0) or 0)
