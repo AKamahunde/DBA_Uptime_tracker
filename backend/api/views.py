@@ -1406,13 +1406,16 @@ def dashboard(request):
     db_engines = ['Oracle', 'MySQL', 'MS SQL Server', 'PostgreSQL']
     conn_qs = ServerHealth.objects.filter(
         database__in=db_engines,
-        created_at__gte=timezone.now() - timedelta(hours=24),
+        date__range=(start_date, end_date),
     ).order_by('created_at')
     if selected_db != 'All Databases':
         conn_qs = conn_qs.filter(database__iexact=selected_db)
     conn_samples = list(conn_qs.values_list('connections', 'max_connections')[:40])
     if not conn_samples:
-        fallback_qs = ServerHealth.objects.filter(database__in=db_engines).order_by('-created_at')
+        fallback_qs = ServerHealth.objects.filter(
+            database__in=db_engines,
+            date__lte=end_date,
+        ).order_by('-created_at')
         if selected_db != 'All Databases':
             fallback_qs = fallback_qs.filter(database__iexact=selected_db)
         conn_samples = list(reversed(list(fallback_qs.values_list('connections', 'max_connections')[:16])))
@@ -4496,7 +4499,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         else (round(sum(n['disk_percent'] for n in active_nodes) / len(active_nodes), 1) if active_nodes else 0.0)
     )
 
-    today_date = timezone.now().date().replace(day=1)
+    today_date = target_month_dt.replace(day=1)
     target_node_sla = 99.90
     node_trend_months = []
 
@@ -4621,8 +4624,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     # 3. Resolved Outages in selected period (Infrastructure scope)
     infra_resolved_incidents = IncidentRegister.objects.filter(
-        date__gte=start_of_month,
-        date__lt=next_month,
+        month_inc_filter,
         status__in=['Resolved', 'Closed'],
         planned=False
     ).filter(Q(category='Infrastructure') | Q(database='Infrastructure')).order_by('-date', '-created_at')

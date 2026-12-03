@@ -86,6 +86,47 @@
         background: #ffffff;
     }
 
+    /* Period / Date Popover Pill */
+    .period-popover-wrap {
+        position: relative;
+        display: inline-block;
+    }
+    .period-popover-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.44rem 0.95rem;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 9999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #0f172a;
+        cursor: pointer;
+        box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);
+        transition: border-color 0.15s;
+        white-space: nowrap;
+    }
+    .period-popover-btn:hover { border-color: #00205B; }
+    .period-popover-panel {
+        display: none;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 8px);
+        width: 270px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        box-shadow: 0 16px 32px -6px rgba(0, 32, 91, 0.14);
+        padding: 0.95rem;
+        z-index: 1050;
+        flex-direction: column;
+        gap: 0.7rem;
+    }
+    .period-popover-wrap.open .period-popover-panel {
+        display: flex;
+    }
+
     /* Bento Responsive Grids */
     .ws-switcher-row {
         display: flex;
@@ -269,78 +310,69 @@
 </style>
 
 {% if can_view_db_dashboard or can_view_infra_dashboard %}
-<!-- TOP GREETING, WORKSPACE SWITCHER & SCOPE PILLS CARD (Mockup v2 Layout) -->
-<div class="bento-card" style="margin-bottom: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
-    <!-- Row 1: Greeting + Dual-Role Workspace Switcher -->
-    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
-        <div>
-            <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
-                <h2 style="margin: 0; font-size: 1.38rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
-                    Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
-                </h2>
-
-                {% if can_view_db_dashboard and can_view_infra_dashboard %}
-                    <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces">
-                        <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}">
-                            Databases
-                        </button>
-                        <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}">
-                            Node Infrastructure
-                        </button>
-                    </div>
-                {% elif can_view_db_dashboard %}
-                    <span class="status-pill pill-navy">Databases</span>
-                {% else %}
-                    <span class="status-pill pill-navy">Node Infrastructure</span>
-                {% endif %}
-            </div>
-            <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">
-                <span id="hdrWindowDb" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}">
-                    Showing <strong style="color: #00205B;">Database Telemetry</strong> &bull; Window: <strong style="color: #00205B;">{{ period_display }}</strong>
-                </span>
-                <span id="hdrWindowInfra" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}">
-                    Showing <strong style="color: #00205B;">Node &amp; Guest VM Telemetry</strong> &bull; Window: <strong style="color: #00205B;">{{ node_period_display }}</strong>
-                </span>
-            </div>
-        </div>
+{% if can_view_db_dashboard and can_view_infra_dashboard %}
+<div class="ws-switcher-row">
+    <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces" style="background: #ffffff; border-color: #e2e8f0; padding: 0.28rem; box-shadow: 0 2px 10px rgba(0, 32, 91, 0.04);">
+        <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}" style="padding: 0.4rem 1.15rem;">
+            Databases
+        </button>
+        <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}" style="padding: 0.4rem 1.15rem;">
+            Node Infrastructure
+        </button>
     </div>
+</div>
+{% endif %}
 
-    <!-- Row 2: Clickable Scope Pill Bar + Period + Export -->
-    <div>
+<!-- CANVAS-CLEAN HEADER ROW (Greeting Left + Compact Filter & Export Pills Right) -->
+<div class="bento-header-bar" style="margin-bottom: 1.55rem;">
+    <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
+        Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
+    </h2>
+
+    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
         {% if can_view_db_dashboard %}
-        <div id="dbControlsWrap" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}" style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-            <div class="pill-group" role="group" aria-label="Database Scope">
-                <a href="?database_select=All Databases&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'All Databases' %}active{% endif %}">All DBs</a>
-                <a href="?database_select=Oracle&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'Oracle' %}active{% endif %}">Oracle</a>
-                <a href="?database_select=MySQL&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'MySQL' %}active{% endif %}">MySQL</a>
-                <a href="?database_select=MS SQL Server&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'MS SQL Server' or selected_db == 'MKInsight' %}active{% endif %}">MS SQL</a>
-                <a href="?database_select=PostgreSQL&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'PostgreSQL' %}active{% endif %}">PostgreSQL</a>
-            </div>
-
-            <form id="dbFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, false); return false;" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0;">
-                <input type="hidden" name="database_select" value="{{ selected_db }}">
+        <div id="dbControlsWrap" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+            <form id="dbFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, false); return false;" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0;">
                 <input type="hidden" name="node_select" value="{{ selected_node }}">
-                <select name="period_mode" onchange="handlePeriodModeChange(this, false)" class="filter-pill-select" aria-label="Period Type" style="background: #f8fafc;">
-                    <option value="month" {% if period_mode == 'month' or not period_mode %}selected{% endif %}>By Month</option>
-                    <option value="last_7d" {% if period_mode == 'last_7d' %}selected{% endif %}>Last 7 Days</option>
-                    <option value="last_30d" {% if period_mode == 'last_30d' %}selected{% endif %}>Last 30 Days</option>
-                    <option value="this_quarter" {% if period_mode == 'this_quarter' %}selected{% endif %}>This Quarter</option>
-                    <option value="ytd" {% if period_mode == 'ytd' %}selected{% endif %}>Year to Date</option>
-                    <option value="custom" {% if period_mode == 'custom' %}selected{% endif %}>Custom Range</option>
+                <select name="database_select" onchange="submitDbFilter(this)" class="filter-pill-select" aria-label="Filter Databases">
+                    <option value="All Databases" {% if selected_db == 'All Databases' %}selected{% endif %}>All Databases</option>
+                    <option value="Oracle" {% if selected_db == 'Oracle' %}selected{% endif %}>Oracle</option>
+                    <option value="MySQL" {% if selected_db == 'MySQL' %}selected{% endif %}>MySQL</option>
+                    <option value="MS SQL Server" {% if selected_db == 'MS SQL Server' or selected_db == 'MKInsight' %}selected{% endif %}>MS SQL Server</option>
+                    <option value="PostgreSQL" {% if selected_db == 'PostgreSQL' %}selected{% endif %}>PostgreSQL</option>
                 </select>
-                <div class="period-month-wrap" style="display: {% if period_mode == 'month' or not period_mode %}flex{% else %}none{% endif %};">
-                    <input type="month" name="month" value="{{ reporting_month }}" onchange="submitDbFilter(this)" class="filter-pill-input" aria-label="Reporting Month" style="background: #f8fafc;">
-                </div>
-                <div class="period-range-wrap" style="display: {% if period_mode and period_mode != 'month' %}flex{% else %}none{% endif %}; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
-                    <input type="date" name="start_date" value="{{ start_date }}" class="filter-pill-input" aria-label="Start Date" style="background: #f8fafc;">
-                    <input type="date" name="end_date" value="{{ end_date }}" class="filter-pill-input" aria-label="End Date" style="background: #f8fafc;">
-                    <button type="button" onclick="applyCustomDateRange(this.form, false)" class="btn btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.78rem;">Apply</button>
+
+                <div class="period-popover-wrap">
+                    <button type="button" class="period-popover-btn" onclick="togglePeriodPopover(this)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00205B" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span>{{ period_display }}</span>
+                        <span style="font-size: 0.62rem; color: #64748b;">&#9662;</span>
+                    </button>
+                    <div class="period-popover-panel">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Reporting Period</div>
+                        <select name="period_mode" onchange="handlePeriodModeChange(this, false)" class="filter-pill-select" style="width: 100%; background: #f8fafc;">
+                            <option value="month" {% if period_mode == 'month' or not period_mode %}selected{% endif %}>By Month</option>
+                            <option value="last_7d" {% if period_mode == 'last_7d' %}selected{% endif %}>Last 7 Days</option>
+                            <option value="last_30d" {% if period_mode == 'last_30d' %}selected{% endif %}>Last 30 Days</option>
+                            <option value="this_quarter" {% if period_mode == 'this_quarter' %}selected{% endif %}>This Quarter</option>
+                            <option value="ytd" {% if period_mode == 'ytd' %}selected{% endif %}>Year to Date</option>
+                            <option value="custom" {% if period_mode == 'custom' %}selected{% endif %}>Custom Range</option>
+                        </select>
+                        <div class="period-month-wrap" style="display: {% if period_mode == 'month' or not period_mode %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.35rem;">
+                            <input type="month" name="month" value="{{ reporting_month }}" onchange="submitDbFilter(this)" class="filter-pill-input" style="width: 100%; background: #f8fafc;">
+                        </div>
+                        <div class="period-range-wrap" style="display: {% if period_mode and period_mode != 'month' %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.4rem;">
+                            <input type="date" name="start_date" value="{{ start_date }}" class="filter-pill-input" style="width: 100%; background: #f8fafc;">
+                            <input type="date" name="end_date" value="{{ end_date }}" class="filter-pill-input" style="width: 100%; background: #f8fafc;">
+                            <button type="button" onclick="applyCustomDateRange(this.form, false)" class="btn btn-primary" style="width: 100%; padding: 0.42rem; font-size: 0.78rem;">Apply Range</button>
+                        </div>
+                    </div>
                 </div>
             </form>
 
             <div class="export-dropdown">
-                <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.78rem;">
-                    &darr; Export DB Report <span style="font-size: 0.62rem;">&#9662;</span>
+                <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.8rem;">
+                    &darr; Export Report <span style="font-size: 0.62rem;">&#9662;</span>
                 </button>
                 <div class="export-dropdown-content">
                     <a href="javascript:void(0)" onclick="openExportModal()">Export PDF Report</a>
@@ -351,38 +383,47 @@
         {% endif %}
 
         {% if can_view_infra_dashboard %}
-        <div id="node-infrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}" style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-            <div class="pill-group" role="group" aria-label="Node Scope">
-                <a href="?node_select=All Nodes&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'All Nodes' %}active{% endif %}">All Nodes</a>
-                <a href="?node_select=OLKVM&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'OLKVM' %}active{% endif %}">OLKVM</a>
-                <a href="?node_select=Proxmox&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'Proxmox' %}active{% endif %}">Proxmox</a>
-                <a href="?node_select=Proxmox DR&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'Proxmox DR' %}active{% endif %}">Proxmox DR</a>
-            </div>
-
-            <form id="nodeFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, true); return false;" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0;">
-                <input type="hidden" name="node_select" value="{{ selected_node }}">
+        <div id="node-infrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+            <form id="nodeFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, true); return false;" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0;">
                 <input type="hidden" name="database_select" value="{{ selected_db }}">
-                <select name="node_period_mode" onchange="handlePeriodModeChange(this, true)" class="filter-pill-select" aria-label="Node Period Type" style="background: #f8fafc;">
-                    <option value="month" {% if node_period_mode == 'month' or not node_period_mode %}selected{% endif %}>By Month</option>
-                    <option value="last_7d" {% if node_period_mode == 'last_7d' %}selected{% endif %}>Last 7 Days</option>
-                    <option value="last_30d" {% if node_period_mode == 'last_30d' %}selected{% endif %}>Last 30 Days</option>
-                    <option value="this_quarter" {% if node_period_mode == 'this_quarter' %}selected{% endif %}>This Quarter</option>
-                    <option value="ytd" {% if node_period_mode == 'ytd' %}selected{% endif %}>Year to Date</option>
-                    <option value="custom" {% if node_period_mode == 'custom' %}selected{% endif %}>Custom Range</option>
+                <select name="node_select" onchange="submitNodeScopeFilter(this)" class="filter-pill-select" aria-label="Filter Nodes">
+                    <option value="All Nodes" {% if selected_node == 'All Nodes' %}selected{% endif %}>All Nodes</option>
+                    <option value="OLKVM" {% if selected_node == 'OLKVM' %}selected{% endif %}>OLKVM</option>
+                    <option value="Proxmox" {% if selected_node == 'Proxmox' %}selected{% endif %}>Proxmox</option>
+                    <option value="Proxmox DR" {% if selected_node == 'Proxmox DR' %}selected{% endif %}>Proxmox DR</option>
                 </select>
-                <div class="period-month-wrap" style="display: {% if node_period_mode == 'month' or not node_period_mode %}flex{% else %}none{% endif %};">
-                    <input type="month" name="node_month" value="{{ node_reporting_month }}" onchange="submitNodeScopeFilter(this)" class="filter-pill-input" aria-label="Node Reporting Month" style="background: #f8fafc;">
-                </div>
-                <div class="period-range-wrap" style="display: {% if node_period_mode and node_period_mode != 'month' %}flex{% else %}none{% endif %}; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
-                    <input type="date" name="node_start_date" value="{{ node_start_date }}" class="filter-pill-input" aria-label="Node Start Date" style="background: #f8fafc;">
-                    <input type="date" name="node_end_date" value="{{ node_end_date }}" class="filter-pill-input" aria-label="Node End Date" style="background: #f8fafc;">
-                    <button type="button" onclick="applyCustomDateRange(this.form, true)" class="btn btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.78rem;">Apply</button>
+
+                <div class="period-popover-wrap">
+                    <button type="button" class="period-popover-btn" onclick="togglePeriodPopover(this)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00205B" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span>{{ node_period_display }}</span>
+                        <span style="font-size: 0.62rem; color: #64748b;">&#9662;</span>
+                    </button>
+                    <div class="period-popover-panel">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Reporting Period</div>
+                        <select name="node_period_mode" onchange="handlePeriodModeChange(this, true)" class="filter-pill-select" style="width: 100%; background: #f8fafc;">
+                            <option value="month" {% if node_period_mode == 'month' or not node_period_mode %}selected{% endif %}>By Month</option>
+                            <option value="last_7d" {% if node_period_mode == 'last_7d' %}selected{% endif %}>Last 7 Days</option>
+                            <option value="last_30d" {% if node_period_mode == 'last_30d' %}selected{% endif %}>Last 30 Days</option>
+                            <option value="this_quarter" {% if node_period_mode == 'this_quarter' %}selected{% endif %}>This Quarter</option>
+                            <option value="ytd" {% if node_period_mode == 'ytd' %}selected{% endif %}>Year to Date</option>
+                            <option value="custom" {% if node_period_mode == 'custom' %}selected{% endif %}>Custom Range</option>
+                        </select>
+                        <div class="period-month-wrap" style="display: {% if node_period_mode == 'month' or not node_period_mode %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.35rem;">
+                            <input type="month" name="node_month" value="{{ node_reporting_month }}" onchange="submitNodeScopeFilter(this)" class="filter-pill-input" style="width: 100%; background: #f8fafc;">
+                        </div>
+                        <div class="period-range-wrap" style="display: {% if node_period_mode and node_period_mode != 'month' %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.4rem;">
+                            <input type="date" name="node_start_date" value="{{ node_start_date }}" class="filter-pill-input" style="width: 100%; background: #f8fafc;">
+                            <input type="date" name="node_end_date" value="{{ node_end_date }}" class="filter-pill-input" style="width: 100%; background: #f8fafc;">
+                            <button type="button" onclick="applyCustomDateRange(this.form, true)" class="btn btn-primary" style="width: 100%; padding: 0.42rem; font-size: 0.78rem;">Apply Range</button>
+                        </div>
+                    </div>
                 </div>
             </form>
 
             <div class="export-dropdown">
-                <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.78rem;">
-                    &darr; Export Node Report <span style="font-size: 0.62rem;">&#9662;</span>
+                <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.8rem;">
+                    &darr; Export Report <span style="font-size: 0.62rem;">&#9662;</span>
                 </button>
                 <div class="export-dropdown-content">
                     <a href="javascript:void(0)" onclick="openNodeExportModal()">Export PDF Report</a>
@@ -1515,8 +1556,6 @@
         document.getElementById('workspaceInfrastructure')?.classList.toggle('ws-hidden', !isInfra);
         document.getElementById('dbControlsWrap')?.classList.toggle('ws-hidden', isInfra);
         document.getElementById('node-infrastructure')?.classList.toggle('ws-hidden', !isInfra);
-        document.getElementById('hdrWindowDb')?.classList.toggle('ws-hidden', isInfra);
-        document.getElementById('hdrWindowInfra')?.classList.toggle('ws-hidden', !isInfra);
         document.getElementById('wsBtnDatabases')?.classList.toggle('active', !isInfra);
         document.getElementById('wsBtnInfrastructure')?.classList.toggle('active', isInfra);
         try {
@@ -1525,6 +1564,19 @@
             history.replaceState(null, '', url.pathname + '?' + url.searchParams.toString());
         } catch (e) {}
     }
+
+    function togglePeriodPopover(btn) {
+        const wrap = btn.closest('.period-popover-wrap');
+        document.querySelectorAll('.period-popover-wrap.open').forEach(p => {
+            if (p !== wrap) p.classList.remove('open');
+        });
+        if (wrap) wrap.classList.toggle('open');
+    }
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.period-popover-wrap')) {
+            document.querySelectorAll('.period-popover-wrap.open').forEach(p => p.classList.remove('open'));
+        }
+    });
 
     function switchInfraTable(kind, btn) {
         document.querySelectorAll('.infra-tbl-tab').forEach(b => b.classList.remove('active'));
