@@ -4285,7 +4285,144 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         }
         consolidated_node_overview.append(consolidated_olkvm)
 
-    consolidated_node_overview.extend(proxmox_nodes)
+    def _consolidate_proxmox_cluster(members, cluster_key, cluster_name, display_name, role_title, primary_db, shared_pools=False):
+        if not members:
+            return None
+        active_m = [m for m in members if m.get('has_data')]
+        has_data = bool(active_m)
+        src_m = active_m if active_m else members
+        up_vals = [m['uptime_percent'] for m in active_m if m.get('uptime_percent', 0) > 0]
+        avg_up = round(sum(up_vals) / len(up_vals), 2) if up_vals else (100.0 if has_data else 0.0)
+        tot_cpus = sum(int(m.get('logical_cpus') or 0) for m in members)
+        cpu_pct = round(
+            sum(float(m.get('cpu_percent') or 0.0) * int(m.get('logical_cpus') or 0) for m in src_m) / max(1, sum(int(m.get('logical_cpus') or 0) for m in src_m)),
+            2,
+        ) if src_m else 0.0
+        mem_tot = round(sum(float(m.get('memory_total_gb') or 0.0) for m in src_m), 2)
+        mem_used = round(sum(float(m.get('memory_used_gb') or 0.0) for m in src_m), 2)
+        mem_pct = round((mem_used / mem_tot) * 100.0, 2) if mem_tot > 0 else 0.0
+
+        lead = next((m for m in src_m if m['disk_1']['size_gb'] > 0), src_m[0])
+        disk_1 = dict(lead['disk_1'])
+        if shared_pools or len(members) == 1:
+            disk_2 = dict(lead['disk_2'])
+            disk_3 = dict(lead['disk_3'])
+            local_cap = round(disk_2['size_gb'] + disk_3['size_gb'], 2)
+            local_used = round(disk_2['used_gb'] + disk_3['used_gb'], 2)
+        else:
+            d2_cap = round(sum(m['disk_2']['size_gb'] for m in src_m), 2)
+            d2_used = round(sum(m['disk_2']['used_gb'] for m in src_m), 2)
+            d3_cap = round(sum(m['disk_3']['size_gb'] for m in src_m), 2)
+            d3_used = round(sum(m['disk_3']['used_gb'] for m in src_m), 2)
+            disk_2 = {
+                'slot': 2, 'type': lead['disk_2']['type'], 'size_gb': d2_cap, 'used_gb': d2_used,
+                'free_gb': round(max(0.0, d2_cap - d2_used), 2),
+                'percent': round((d2_used / d2_cap) * 100.0, 2) if d2_cap > 0 else 0.0,
+                'status': lead['disk_2']['status'], 'is_shared': False,
+            }
+            disk_3 = {
+                'slot': 3, 'type': lead['disk_3']['type'], 'size_gb': d3_cap, 'used_gb': d3_used,
+                'free_gb': round(max(0.0, d3_cap - d3_used), 2),
+                'percent': round((d3_used / d3_cap) * 100.0, 2) if d3_cap > 0 else 0.0,
+                'status': lead['disk_3']['status'], 'is_shared': False,
+            }
+            local_cap = round(d2_cap + d3_cap, 2)
+            local_used = round(d2_used + d3_used, 2)
+
+        local_free = round(max(0.0, local_cap - local_used), 2)
+        local_pct = round((local_used / local_cap) * 100.0, 2) if local_cap > 0 else 0.0
+        deltas = [m.get('delta_24h_gb') for m in src_m if m.get('delta_24h_gb') is not None]
+        delta_gb = round(sum(deltas), 2) if deltas else None
+        rw = _calculate_runway(local_free, delta_gb, local_pct)
+
+        combined_vms = []
+        seen_vm_names = set()
+        for m in members:
+            for hv in m.get('hosted_vms', []):
+                vn = (hv.get('name') or '').lower()
+                if vn and vn not in seen_vm_names:
+                    seen_vm_names.add(vn)
+                    combined_vms.append(hv)
+
+        down_hrs = round(max((float(m.get('unplanned_down_hrs') or 0.0) for m in members), default=0.0), 2)
+        inc_cnt = max((int(m.get('incident_count') or 0) for m in members), default=0)
+        if any(m.get('status') == 'Outage' for m in members):
+            st = 'Outage'
+        elif avg_up < target_node_sla and has_data:
+            st = 'Below SLA'
+        elif any(m.get('status') == 'Critical' for m in active_m):
+            st = 'Critical'
+        elif any(m.get('status') == 'Warning' for m in active_m) or down_hrs > 0:
+            st = 'Warning'
+        else:
+            st = 'Healthy' if has_data else 'No Data'
+
+        dates = [m['date'] for m in src_m if m.get('date')]
+        upds = [m['updated_at'] for m in src_m if m.get('updated_at')]
+        member_keys = ', '.join(m['display_name'] for m in members)
+        return {
+            'node_key': cluster_key,
+            'node_name': cluster_name,
+            'display_name': display_name,
+            'full_node_label': display_name,
+            'role_title': role_title,
+            'hosted_systems': member_keys,
+            'hosted_vms': combined_vms,
+            'primary_db': primary_db,
+            'server': display_name,
+            'has_data': has_data,
+            'uptime_percent': avg_up,
+            'uptime_str': f"{avg_up}%" if has_data else 'No Data',
+            'uptime_days': round(max((float(m.get('uptime_days') or 0.0) for m in src_m), default=0.0), 1),
+            'uptime_status': 'Meets SLA' if avg_up >= 99.90 else ('Warning' if avg_up >= 99.0 else 'Below SLA'),
+            'unplanned_down_hrs': down_hrs,
+            'incident_count': inc_cnt,
+            'logical_cpus': tot_cpus,
+            'cpu_percent': cpu_pct,
+            'memory_percent': mem_pct,
+            'memory_total_gb': mem_tot,
+            'memory_used_gb': mem_used,
+            'disk_percent': max(disk_1['percent'], disk_2['percent'], disk_3['percent']),
+            'storage_growth_gb': delta_gb,
+            'storage_growth_pct': round((delta_gb / local_used * 100.0), 2) if (delta_gb is not None and local_used > 0) else None,
+            'delta_24h_gb': delta_gb,
+            'delta_24h_pct': round((delta_gb / local_used * 100.0), 2) if (delta_gb is not None and local_used > 0) else None,
+            'runway_days': rw['days'],
+            'runway_text': rw['text'],
+            'runway_badge': rw['badge'],
+            'disks': [disk_1, disk_2, disk_3],
+            'disk_1': disk_1,
+            'disk_2': disk_2,
+            'disk_3': disk_3,
+            'total_disk_capacity_gb': round(disk_1['size_gb'] + local_cap, 2),
+            'total_disk_used_gb': round(disk_1['used_gb'] + local_used, 2),
+            'total_disk_free_gb': round(disk_1['free_gb'] + local_free, 2),
+            'local_disk_capacity_gb': local_cap,
+            'local_disk_used_gb': local_used,
+            'local_disk_free_gb': local_free,
+            'local_disk_util_pct': local_pct,
+            'total_disk_used_pct': round(((disk_1['used_gb'] + local_used) / (disk_1['size_gb'] + local_cap) * 100.0), 1) if (disk_1['size_gb'] + local_cap) > 0 else local_pct,
+            'connections': sum(int(m.get('connections') or 0) for m in src_m),
+            'threads': tot_cpus,
+            'slow_queries': max((int(m.get('slow_queries') or 0) for m in src_m), default=0),
+            'status': st,
+            'entered_by': 'Prometheus',
+            'updated_at': max(upds) if upds else None,
+            'date': max(dates) if dates else None,
+        }
+
+    pve_prod_members = [p for p in proxmox_nodes if p.get('node_name') == 'Proxmox']
+    pve_hq_members = [p for p in proxmox_nodes if p.get('node_name') == 'Proxmox HQ']
+    pve_dr_members = [p for p in proxmox_nodes if p.get('node_name') == 'Proxmox DR']
+
+    for c_row in (
+        _consolidate_proxmox_cluster(pve_prod_members, 'Proxmox', 'Proxmox', 'Proxmox', 'Proxmox VE Production Cluster (pvenode1–3)', 'MySQL / MS SQL Server', shared_pools=False),
+        _consolidate_proxmox_cluster(pve_hq_members, 'Proxmox HQ', 'Proxmox HQ', 'Proxmox HQ', 'Proxmox VE HQ Cluster (nmspvehq1–2)', 'MySQL / MS SQL / ODK-X', shared_pools=True),
+        _consolidate_proxmox_cluster(pve_dr_members, 'nmspvedr01', 'Proxmox DR', 'Proxmox DR', 'Proxmox VE DR Node (nmspvedr01)', 'MySQL / Oracle DR', shared_pools=True),
+    ):
+        if c_row:
+            consolidated_node_overview.append(c_row)
+
     node_overview_data = consolidated_node_overview
 
     if selected_node == 'All Nodes':
@@ -4293,7 +4430,9 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     elif selected_node in ('OLKVM', 'Proxmox', 'Proxmox HQ', 'Proxmox DR'):
         filtered_nodes = [n for n in node_overview_data if n['node_name'].lower() == selected_node.lower()]
     else:
-        filtered_nodes = [n for n in node_overview_data if n['node_key'].lower() == selected_node.lower()]
+        filtered_nodes = [n for n in proxmox_nodes if n['node_key'].lower() == selected_node.lower()]
+        if not filtered_nodes:
+            filtered_nodes = [n for n in node_overview_data if n['node_key'].lower() == selected_node.lower()]
 
     scoped_node_detail = filtered_nodes[0] if (len(filtered_nodes) == 1) else None
 

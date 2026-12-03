@@ -1266,7 +1266,7 @@
                     <tr>
                         <td>
                             <div style="font-weight: 700; color: #00205B;">{% if node.node_name == 'OLKVM' %}OLKVM{% else %}{{ node.display_name }}{% endif %}</div>
-                            <div style="font-size: 0.7rem; color: #94a3b8;">{% if node.node_name == 'OLKVM' %}Host Cluster{% elif node.node_name == 'Proxmox HQ' %}Proxmox VE HQ Node{% elif node.node_name == 'Proxmox DR' %}Proxmox VE DR Node{% else %}Proxmox VE Node{% endif %}</div>
+                            <div style="font-size: 0.7rem; color: #94a3b8;">{% if node.node_name == 'OLKVM' %}Host Cluster{% elif node.node_name == 'Proxmox HQ' %}Proxmox VE HQ Cluster ({{ node.hosted_systems }}){% elif node.node_name == 'Proxmox DR' %}Proxmox VE DR Node ({{ node.hosted_systems }}){% else %}Proxmox VE Cluster ({{ node.hosted_systems }}){% endif %}</div>
                         </td>
                         <td>
                             <div style="{% if node.hosted_vms|length > 6 %}display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 0.75rem;{% else %}display: flex; flex-direction: column; gap: 0.2rem;{% endif %}">
