@@ -4,12 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}DIMS - Database &amp; Infrastructure Monitoring System{% endblock %}</title>
-    <link rel="shortcut icon" type="image/x-icon" href="/static/favicon.ico?v=3">
-    <link rel="icon" type="image/x-icon" href="/static/favicon.ico?v=3">
-    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png?v=3">
-    <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png?v=3">
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=3">
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=4">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png?v=4">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png?v=4">
+    <link rel="shortcut icon" type="image/x-icon" href="/static/favicon.ico?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=4">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -133,6 +132,7 @@
         }
         .sidebar.collapsed .sb-hide,
         .sidebar.collapsed .sb-section-title,
+        .sidebar.collapsed .sb-brand,
         .sidebar.collapsed .sb-brand-meta,
         .sidebar.collapsed .sb-badge-pill,
         .sidebar.collapsed .sb-user-meta {
@@ -671,14 +671,6 @@
     {% if user.is_authenticated %}
     <div class="mobile-topbar">
         <a href="{% url 'dashboard' %}" class="sb-brand">
-            <div class="sb-logo-mark" style="width: 32px; height: 32px; border-radius: 10px;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z" stroke="#ffffff" stroke-width="1.8" />
-                    <ellipse cx="12" cy="9.8" rx="4.3" ry="1.6" stroke="#F2A900" stroke-width="1.85" />
-                    <path d="M7.7 9.8v4.5c0 .9 1.9 1.6 4.3 1.6s4.3-.7 4.3-1.6V9.8" stroke="#F2A900" stroke-width="1.85" />
-                    <circle cx="19" cy="5.5" r="2.2" fill="#70B300" />
-                </svg>
-            </div>
             <div class="sb-wordmark"><span class="di">DI</span><span class="ms">MS</span></div>
         </a>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -698,14 +690,6 @@
             <div>
                 <div class="sb-brand-row">
                     <a href="{% url 'dashboard' %}" class="sb-brand">
-                        <div class="sb-logo-mark">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z" stroke="#ffffff" stroke-width="1.75" />
-                                <ellipse cx="12" cy="9.8" rx="4.3" ry="1.6" stroke="#F2A900" stroke-width="1.8" />
-                                <path d="M7.7 9.8v4.5c0 .9 1.9 1.6 4.3 1.6s4.3-.7 4.3-1.6V9.8" stroke="#F2A900" stroke-width="1.8" />
-                                <circle cx="19" cy="5.5" r="2.2" fill="#70B300" />
-                            </svg>
-                        </div>
                         <div class="sb-brand-meta">
                             <div class="sb-wordmark"><span class="di">DI</span><span class="ms">MS</span></div>
                             <div class="sb-subtitle">DB &amp; Infra Monitor</div>
