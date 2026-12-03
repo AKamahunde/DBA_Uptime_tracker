@@ -860,14 +860,52 @@ def _build_db_summary_narrative(filtered_data, selected_db, period_display, star
     return lede_text, watch_item_text, avg_mttr
 
 
-def _build_sparkline_geometry(values, width=320, height=74, pad_x=10, pad_y=10):
-    """Compute SVG polyline and area polygon coordinates for a numeric sparkline series."""
-    clean_vals = []
-    for v in (values or []):
+def _build_sparkline_geometry(values, width=320, height=74, pad_x=10, pad_y=10, labels=None, warn_pct=None, crit_pct=None, unit=""):
+    """Compute SVG mini-bar and sparkline geometry for a numeric series."""
+    raw_vals = []
+    raw_labels = []
+    for idx, v in enumerate(values or []):
         try:
-            clean_vals.append(float(v))
+            raw_vals.append(float(v))
+            raw_labels.append(labels[idx] if labels and idx < len(labels) else f"Sample {idx + 1}")
         except (TypeError, ValueError):
             pass
+
+    bar_slice = raw_vals[-14:]
+    bar_label_slice = raw_labels[-14:]
+    bars = []
+    if bar_slice:
+        n_bars = len(bar_slice)
+        b_max = max(max(bar_slice), 1.0)
+        slot_w = max(1.0, (width - 2 * pad_x) / n_bars)
+        bar_w = round(min(22.0, max(8.0, slot_w * 0.66)), 1)
+        bar_rx = round(min(6.0, bar_w / 2.0), 1)
+        usable_h = max(8.0, height - 10.0)
+        for i, bval in enumerate(bar_slice):
+            bh = round(max(6.0, (max(0.0, bval) / b_max) * usable_h), 1)
+            bx = round(pad_x + i * slot_w + (slot_w - bar_w) / 2.0, 1)
+            by = round(height - bh - 2.0, 1)
+            if crit_pct is not None and bval >= crit_pct:
+                color = "#dc2626"
+            elif warn_pct is not None and bval >= warn_pct:
+                color = "#F2A900"
+            elif i == n_bars - 1:
+                color = "#00205B"
+            else:
+                color = "#70B300" if crit_pct is None else "#5A7B9C"
+            val_disp = int(round(bval)) if bval == int(bval) else round(bval, 1)
+            bars.append({
+                'x': bx,
+                'y': by,
+                'w': bar_w,
+                'h': bh,
+                'rx': bar_rx,
+                'color': color,
+                'title': f"{bar_label_slice[i]}: {val_disp}{unit}",
+                'is_last': i == n_bars - 1,
+            })
+
+    clean_vals = list(raw_vals)
     if len(clean_vals) == 1:
         clean_vals = [clean_vals[0], clean_vals[0]]
     if not clean_vals:
@@ -893,7 +931,8 @@ def _build_sparkline_geometry(values, width=320, height=74, pad_x=10, pad_y=10):
         'area_points': area_points,
         'last_x': pts[-1][0],
         'last_y': pts[-1][1],
-        'has_data': len(values or []) > 0,
+        'bars': bars,
+        'has_data': len(raw_vals) > 0,
     }
 
 
@@ -1377,7 +1416,7 @@ def dashboard(request):
         if selected_db != 'All Databases':
             fallback_qs = fallback_qs.filter(database__iexact=selected_db)
         conn_samples = list(reversed(list(fallback_qs.values_list('connections', 'max_connections')[:16])))
-    db_conn_sparkline = _build_sparkline_geometry([float(c or 0) for c, _m in conn_samples], width=320, height=74)
+    db_conn_sparkline = _build_sparkline_geometry([float(c or 0) for c, _m in conn_samples], width=320, height=74, unit=" conn")
     total_active_conns = sum(int(item.get('connections', 0) or 0) for item in filtered_dashboard_data)
     total_max_conns = sum(int(item.get('max_connections', 0) or 0) for item in filtered_dashboard_data)
     db_conn_sparkline.update({
@@ -4742,14 +4781,16 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         vm['peak_pct'] = round(max(mem_p, cpu_p), 1)
         vm['peak_metric'] = 'RAM' if mem_p >= cpu_p else 'CPU'
 
-    infra_spark_qs = ServerHealth.objects.filter(
-        entered_by='Prometheus',
-        created_at__gte=timezone.now() - timedelta(hours=24),
-    ).order_by('created_at')
-    infra_spark_vals = [float(v or 0) for v in infra_spark_qs.values_list('memory_percent', flat=True)[:30]]
-    if not infra_spark_vals:
-        infra_spark_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes]
-    vm_fleet_sparkline = _build_sparkline_geometry(infra_spark_vals, width=320, height=74)
+    active_vms_for_bars = [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off'][:14]
+    if active_vms_for_bars:
+        vm_bar_vals = [float(vm.get('memory_percent', 0) or 0) for vm in active_vms_for_bars]
+        vm_bar_labels = [f"{vm.get('display_name', 'VM')} RAM" for vm in active_vms_for_bars]
+    else:
+        vm_bar_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes]
+        vm_bar_labels = [f"{n.get('display_name', n.get('node_name', 'Node'))} RAM" for n in active_nodes]
+    vm_fleet_sparkline = _build_sparkline_geometry(
+        vm_bar_vals, width=320, height=74, labels=vm_bar_labels, warn_pct=80.0, crit_pct=90.0, unit="%"
+    )
 
     return {
         'selected_node': selected_node,

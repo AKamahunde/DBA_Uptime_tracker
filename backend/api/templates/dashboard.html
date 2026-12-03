@@ -485,16 +485,13 @@
 
                 <div style="margin: 0.4rem 0;">
                     <svg viewBox="0 0 320 76" style="width: 100%; height: auto; display: block;">
-                        <defs>
-                            <linearGradient id="dbConnArea" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stop-color="#70B300" stop-opacity="0.32" />
-                                <stop offset="100%" stop-color="#70B300" stop-opacity="0.02" />
-                            </linearGradient>
-                        </defs>
-                        {% if db_conn_sparkline.has_data %}
-                        <polygon fill="url(#dbConnArea)" points="{{ db_conn_sparkline.area_points }}" />
-                        <polyline fill="none" stroke="#70B300" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="{{ db_conn_sparkline.polyline_points }}" />
-                        <circle cx="{{ db_conn_sparkline.last_x }}" cy="{{ db_conn_sparkline.last_y }}" r="4" fill="#00205B" stroke="#ffffff" stroke-width="2" />
+                        {% if db_conn_sparkline.bars %}
+                        <line x1="8" y1="72" x2="312" y2="72" stroke="#f1f5f9" stroke-width="1.2" />
+                        {% for b in db_conn_sparkline.bars %}
+                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_last %}fill-opacity="0.45"{% endif %}>
+                            <title>{{ b.title }}</title>
+                        </rect>
+                        {% endfor %}
                         {% else %}
                         <line x1="10" y1="55" x2="310" y2="55" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
                         {% endif %}
@@ -988,16 +985,13 @@
 
                 <div style="margin: 0.25rem 0;">
                     <svg viewBox="0 0 320 76" style="width: 100%; height: auto; display: block;">
-                        <defs>
-                            <linearGradient id="infraSparkArea" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stop-color="#00205B" stop-opacity="0.22" />
-                                <stop offset="100%" stop-color="#00205B" stop-opacity="0.02" />
-                            </linearGradient>
-                        </defs>
-                        {% if vm_fleet_sparkline.has_data %}
-                        <polygon fill="url(#infraSparkArea)" points="{{ vm_fleet_sparkline.area_points }}" />
-                        <polyline fill="none" stroke="#00205B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="{{ vm_fleet_sparkline.polyline_points }}" />
-                        <circle cx="{{ vm_fleet_sparkline.last_x }}" cy="{{ vm_fleet_sparkline.last_y }}" r="4" fill="#F2A900" stroke="#ffffff" stroke-width="2" />
+                        {% if vm_fleet_sparkline.bars %}
+                        <line x1="8" y1="72" x2="312" y2="72" stroke="#f1f5f9" stroke-width="1.2" />
+                        {% for b in vm_fleet_sparkline.bars %}
+                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_last and b.color == '#5A7B9C' %}fill-opacity="0.45"{% endif %}>
+                            <title>{{ b.title }}</title>
+                        </rect>
+                        {% endfor %}
                         {% else %}
                         <line x1="10" y1="55" x2="310" y2="55" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
                         {% endif %}
@@ -1391,15 +1385,16 @@
     const DB_SERIES = {{ db_trend_series_json|default:"{}"|safe }};
     const NODE_SERIES = {{ node_trend_series_json|default:"{}"|safe }};
 
-    function drawStripedBarSvg(svgEl, labels, values, cfg) {
+    function drawTrendLineSvg(svgEl, labels, values, cfg) {
         if (!svgEl || !labels || !labels.length) return;
-        const topY = 34, bottomY = 175, chartH = bottomY - topY;
-        const validVals = values.filter(v => v > 0);
+        const topY = 34, bottomY = 172, chartH = bottomY - topY;
+        const leftX = 62, rightX = 436, chartW = rightX - leftX;
+        const validVals = values.filter(v => v > 0 || cfg.allowZero);
         let yMin = cfg.min;
         let yMax = cfg.max;
         if (cfg.autoMin && validVals.length) {
             const minV = Math.min(...validVals, cfg.sla || 100);
-            yMin = minV < 98 ? Math.floor(minV - 1) : 98.0;
+            yMin = minV < 98 ? Math.floor(minV - 0.5) : 99.6;
         }
         if (cfg.autoMax) {
             yMax = Math.max(1, ...(values || [1]));
@@ -1409,49 +1404,67 @@
         const uid = svgEl.id;
         let html = `
           <defs>
-            <pattern id="${uid}Muted" width="7" height="7" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
-              <rect width="7" height="7" fill="#cbd8ea" />
-              <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.45" />
-            </pattern>
-            <pattern id="${uid}Active" width="7" height="7" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
-              <rect width="7" height="7" fill="#00205B" />
-              <line x1="0" y1="0" x2="0" y2="7" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.18" />
-            </pattern>
+            <linearGradient id="${uid}LineArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#00205B" stop-opacity="0.18" />
+              <stop offset="100%" stop-color="#00205B" stop-opacity="0.01" />
+            </linearGradient>
           </defs>
         `;
 
         for (let i = 0; i <= 3; i++) {
             const y = topY + (chartH / 3) * i;
             const gv = (yMax - (span / 3) * i).toFixed(cfg.decimals);
-            html += `<line x1="58" y1="${y}" x2="452" y2="${y}" stroke="#f1f5f9" stroke-width="1.2" />`;
-            html += `<text x="52" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="600">${gv}${cfg.unit}</text>`;
+            html += `<line x1="${leftX}" y1="${y}" x2="${rightX}" y2="${y}" stroke="#f1f5f9" stroke-width="1.2" />`;
+            html += `<text x="${leftX - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="600">${gv}${cfg.unit}</text>`;
         }
 
-        const startX = 72, step = 63;
-        let lastValidIdx = -1;
-        values.forEach((v, i) => { if (v > 0) lastValidIdx = i; });
-        if (lastValidIdx < 0) lastValidIdx = values.length - 1;
+        if (cfg.sla && cfg.sla >= yMin && cfg.sla <= yMax) {
+            const slaY = topY + ((yMax - cfg.sla) / span) * chartH;
+            html += `<line x1="${leftX}" y1="${slaY}" x2="${rightX}" y2="${slaY}" stroke="#F2A900" stroke-width="1.4" stroke-dasharray="4,3" />`;
+            html += `<text x="${rightX}" y="${slaY - 5}" text-anchor="end" fill="#b45309" font-size="10" font-weight="700">SLA ${cfg.sla}%</text>`;
+        }
 
+        const step = labels.length > 1 ? chartW / (labels.length - 1) : 0;
+        const pts = [];
+        let lastActiveIdx = -1;
         values.forEach((v, idx) => {
-            const x = startX + idx * step;
-            const label = labels[idx] || '';
-            const isActive = idx === lastValidIdx;
-            if (v <= 0 && !cfg.allowZero) {
-                html += `<rect x="${x}" y="${bottomY - 12}" width="38" height="12" rx="6" fill="#f1f5f9" />`;
-                html += `<text x="${x + 19}" y="196" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600">${label}</text>`;
+            const x = leftX + idx * step;
+            const hasVal = v > 0 || cfg.allowZero;
+            const clamped = Math.max(yMin, Math.min(yMax, v));
+            const y = hasVal ? (topY + ((yMax - clamped) / span) * chartH) : bottomY;
+            if (hasVal) {
+                pts.push({ idx, x, y, v, label: labels[idx] || '' });
+                lastActiveIdx = idx;
+            }
+        });
+
+        if (pts.length >= 2) {
+            const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+            const area = `${pts[0].x.toFixed(1)},${bottomY} ${poly} ${pts[pts.length - 1].x.toFixed(1)},${bottomY}`;
+            html += `<polygon fill="url(#${uid}LineArea)" points="${area}" />`;
+            html += `<polyline fill="none" stroke="#00205B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />`;
+        } else if (pts.length === 1) {
+            html += `<line x1="${leftX}" y1="${pts[0].y.toFixed(1)}" x2="${pts[0].x.toFixed(1)}" y2="${pts[0].y.toFixed(1)}" stroke="#00205B" stroke-width="2.8" stroke-dasharray="3,3" />`;
+        }
+
+        labels.forEach((lbl, idx) => {
+            const x = leftX + idx * step;
+            const pt = pts.find(p => p.idx === idx);
+            const isLast = idx === lastActiveIdx;
+            html += `<text x="${x}" y="195" text-anchor="middle" fill="${isLast ? '#00205B' : '#64748b'}" font-size="11" font-weight="${isLast ? '700' : '600'}">${lbl}</text>`;
+            if (!pt) {
+                html += `<circle cx="${x}" cy="${bottomY}" r="3" fill="#cbd5e1" stroke="#ffffff" stroke-width="1.5" />`;
                 return;
             }
-            const ratio = Math.max(0.14, Math.min(1, (v - yMin) / span));
-            const h = ratio * chartH;
-            const y = bottomY - h;
-            html += `<rect x="${x}" y="${y}" width="38" height="${h}" rx="19" fill="url(#${uid}${isActive ? 'Active' : 'Muted'})" />`;
-            html += `<text x="${x + 19}" y="196" text-anchor="middle" fill="${isActive ? '#00205B' : '#64748b'}" font-size="11" font-weight="${isActive ? '800' : '600'}">${label}</text>`;
-            if (isActive) {
-                const pillW = 56;
-                const py = Math.max(4, y - 30);
-                html += `<circle cx="${x + 19}" cy="${y}" r="5" fill="#70B300" stroke="#ffffff" stroke-width="2" />`;
-                html += `<rect x="${x + 19 - pillW / 2}" y="${py}" width="${pillW}" height="22" rx="11" fill="#70B300" />`;
-                html += `<text x="${x + 19}" y="${py + 15}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">${Number(v).toFixed(cfg.decimals)}${cfg.unit}</text>`;
+            if (isLast) {
+                const pillW = 58;
+                const py = Math.max(4, pt.y - 30);
+                html += `<circle cx="${pt.x}" cy="${pt.y}" r="5.5" fill="#70B300" stroke="#ffffff" stroke-width="2.2" />`;
+                html += `<rect x="${Math.min(460 - pillW - 4, Math.max(leftX, pt.x - pillW / 2))}" y="${py}" width="${pillW}" height="22" rx="11" fill="#70B300" />`;
+                html += `<text x="${Math.min(460 - pillW / 2 - 4, Math.max(leftX + pillW / 2, pt.x))}" y="${py + 15}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">${Number(pt.v).toFixed(cfg.decimals)}${cfg.unit}</text>`;
+            } else {
+                html += `<circle cx="${pt.x}" cy="${pt.y}" r="4.2" fill="#00205B" stroke="#ffffff" stroke-width="2" />`;
+                html += `<text x="${pt.x}" y="${Math.max(14, pt.y - 9)}" text-anchor="middle" fill="#475569" font-size="10.5" font-weight="600">${Number(pt.v).toFixed(cfg.decimals)}${cfg.unit}</text>`;
             }
         });
 
@@ -1474,7 +1487,7 @@
         };
         const cfg = map[mode] || map.avail;
         if (subEl) subEl.textContent = cfg.sub;
-        drawStripedBarSvg(svgEl, DB_SERIES.labels, cfg.vals || [], cfg);
+        drawTrendLineSvg(svgEl, DB_SERIES.labels, cfg.vals || [], cfg);
     }
 
     function renderNodeChart(mode, btn) {
@@ -1493,7 +1506,7 @@
         };
         const cfg = map[mode] || map.uptime;
         if (subEl) subEl.textContent = cfg.sub;
-        drawStripedBarSvg(svgEl, NODE_SERIES.labels, cfg.vals || [], cfg);
+        drawTrendLineSvg(svgEl, NODE_SERIES.labels, cfg.vals || [], cfg);
     }
 
     function switchWorkspaceTab(tab) {
