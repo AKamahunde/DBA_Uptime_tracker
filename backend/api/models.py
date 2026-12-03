@@ -55,6 +55,27 @@ def generate_incident_ticket(category=None, dt=None):
     return candidate
 
 
+def generate_change_id(category=None, dt=None):
+    """
+    Auto-generates a standardized maintenance change identifier.
+    Format: CHG-YYMMDD-HHMM (or CHG-INFRA-YYMMDD-HHMM for infrastructure)
+    e.g., CHG-261021-0904, CHG-INFRA-261021-0904
+    Guarantees uniqueness across existing maintenance records.
+    """
+    ref_dt = dt or timezone.now()
+    if hasattr(ref_dt, 'date') and not hasattr(ref_dt, 'hour'):
+        ref_dt = timezone.datetime.combine(ref_dt, timezone.now().time())
+
+    prefix = "CHG-INFRA" if category == 'Infrastructure' else "CHG"
+    base_id = f"{prefix}-{ref_dt.strftime('%y%m%d-%H%M')}"
+    candidate = base_id
+    counter = 1
+    while MaintenanceRegister.objects.filter(change_id=candidate).exists():
+        candidate = f"{base_id}-{counter:02d}"
+        counter += 1
+    return candidate
+
+
 class IncidentRegister(models.Model):
     ticket = models.CharField(max_length=50, blank=True)
     date = models.DateField()
@@ -685,9 +706,8 @@ class MaintenanceRegister(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
-        if not self.change_id and self.start:
-            # Auto-generate change ID based on start date: CHG + DD + MM (e.g. CHG2108 for 21 Aug)
-            self.change_id = f"CHG{self.start.strftime('%d%m')}"
+        if not self.change_id or not str(self.change_id).strip():
+            self.change_id = generate_change_id(self.category, self.start or getattr(self, 'date', None))
 
         if self.start and self.end:
             delta = self.end - self.start

@@ -180,15 +180,26 @@
         const catSelect = document.getElementById('{{ form.category.id_for_label }}');
         const nodeWrapper = document.getElementById('node-field-wrapper');
         const dbWrapper = document.getElementById('db-field-wrapper');
-        
+        const changeIdInput = document.getElementById('{{ form.change_id.id_for_label }}');
+        const isNewRecord = {% if not form.instance.pk %}true{% else %}false{% endif %};
+
         function updateScopeFields() {
             if (!catSelect) return;
-            if (catSelect.value === 'Infrastructure') {
+            const isInfra = catSelect.value === 'Infrastructure';
+            if (isInfra) {
                 if (nodeWrapper) nodeWrapper.style.display = 'block';
                 if (dbWrapper) dbWrapper.style.display = 'none';
             } else {
                 if (nodeWrapper) nodeWrapper.style.display = 'none';
                 if (dbWrapper) dbWrapper.style.display = 'block';
+            }
+            if (isNewRecord && changeIdInput && changeIdInput.value) {
+                const val = changeIdInput.value.trim();
+                if (isInfra && val.startsWith('CHG-') && !val.startsWith('CHG-INFRA-')) {
+                    changeIdInput.value = 'CHG-INFRA-' + val.slice(4);
+                } else if (!isInfra && val.startsWith('CHG-INFRA-')) {
+                    changeIdInput.value = 'CHG-' + val.slice(10);
+                }
             }
         }
         

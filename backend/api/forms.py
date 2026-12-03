@@ -230,7 +230,7 @@ class ServerHealthForm(forms.ModelForm):
 class MaintenanceRegisterForm(forms.ModelForm):
     change_id = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={'placeholder': 'Auto-generated (e.g., CHG2108)'}),
+        widget=forms.TextInput(attrs={'placeholder': 'Auto-generated (e.g., CHG-261203-1227)'}),
         label="Change ID"
     )
     change_comment = forms.CharField(
@@ -261,6 +261,12 @@ class MaintenanceRegisterForm(forms.ModelForm):
                 self.fields['category'].choices = [('Infrastructure', 'Infrastructure')]
                 self.fields['category'].initial = 'Infrastructure'
 
+        if not self.instance.pk:
+            from .models import generate_change_id
+            cat = self.initial.get('category') or (self.data.get('category') if self.data else ('Infrastructure' if can_add_infra and not can_add_db else 'Database'))
+            if not self.initial.get('change_id') and (not self.data or not self.data.get('change_id')):
+                self.initial['change_id'] = generate_change_id(category=cat)
+
         if 'duration_hrs' in self.fields:
             self.fields['duration_hrs'].required = False
         if 'rollback_plan' in self.fields:
@@ -279,6 +285,15 @@ class MaintenanceRegisterForm(forms.ModelForm):
             self.fields['start'].input_formats = iso_formats
         if 'end' in self.fields:
             self.fields['end'].input_formats = iso_formats
+
+    def clean_change_id(self):
+        change_id = self.cleaned_data.get('change_id', '').strip()
+        if not change_id:
+            from .models import generate_change_id
+            cat = self.cleaned_data.get('category') or 'Database'
+            start = self.cleaned_data.get('start')
+            change_id = generate_change_id(category=cat, dt=start)
+        return change_id
 
     def clean(self):
         cleaned_data = super().clean()
