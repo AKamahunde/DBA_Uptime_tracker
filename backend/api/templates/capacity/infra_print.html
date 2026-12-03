@@ -408,7 +408,7 @@
         {{ selected_node|upper }} STORAGE CAPACITY TRACKING REPORT
       {% endif %}
     </h1>
-    <div class="report-org-subtitle">National Medical Stores • Database and Infrastructure Tracking for Reliability, Administration and Compliance (DBITRAC)</div>
+    <div class="report-org-subtitle">National Medical Stores • Database & Infrastructure Monitoring System (DIMS)</div>
 
     <div class="report-meta-strip">
       <div class="meta-item">
@@ -594,7 +594,7 @@
     document.body.classList.add('pdf-exporting');
     const opt = {
       margin: [12, 10, 12, 10],
-      filename: 'DBITRAC_Infrastructure_Capacity_Report_{{ selected_node|slugify }}_{{ reporting_period_str|slugify }}.pdf',
+      filename: 'DIMS_Infrastructure_Capacity_Report_{{ selected_node|slugify }}_{{ reporting_period_str|slugify }}.pdf',
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, scrollY: 0, backgroundColor: '#ffffff' },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },

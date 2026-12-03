@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>{% if selected_db == 'All Databases' %}Overall Database{% else %}{{ selected_db }}{% endif %} Performance Report — {{ reporting_month_str }} — DBITRAC</title>
+<title>{% if selected_db == 'All Databases' %}Overall Database{% else %}{{ selected_db }}{% endif %} Performance Report — {{ reporting_month_str }} — DIMS</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png?v=3">
 <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png?v=3">
@@ -530,7 +530,7 @@
         {{ selected_db|upper }} PERFORMANCE &amp; SLA REPORT
       {% endif %}
     </h1>
-    <div class="report-org-subtitle">National Medical Stores • Database and Infrastructure Tracking for Reliability, Administration and Compliance (DBITRAC)</div>
+    <div class="report-org-subtitle">National Medical Stores • Database & Infrastructure Monitoring System (DIMS)</div>
 
     <!-- 3. Period, Scope, and Extraction Metadata Strip -->
     <div class="report-meta-strip">
@@ -773,7 +773,7 @@
     document.body.classList.add('pdf-exporting');
     const opt = {
       margin: [12, 12, 12, 12],
-      filename: 'DBITRAC_Database_Performance_SLA_Report_{{ selected_db|slugify }}_{{ reporting_month_str|slugify }}.pdf',
+      filename: 'DIMS_Database_Performance_SLA_Report_{{ selected_db|slugify }}_{{ reporting_month_str|slugify }}.pdf',
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, scrollY: 0, backgroundColor: '#ffffff' },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },

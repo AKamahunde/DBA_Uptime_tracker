@@ -860,6 +860,43 @@ def _build_db_summary_narrative(filtered_data, selected_db, period_display, star
     return lede_text, watch_item_text, avg_mttr
 
 
+def _build_sparkline_geometry(values, width=320, height=74, pad_x=10, pad_y=10):
+    """Compute SVG polyline and area polygon coordinates for a numeric sparkline series."""
+    clean_vals = []
+    for v in (values or []):
+        try:
+            clean_vals.append(float(v))
+        except (TypeError, ValueError):
+            pass
+    if len(clean_vals) == 1:
+        clean_vals = [clean_vals[0], clean_vals[0]]
+    if not clean_vals:
+        clean_vals = [0.0, 0.0]
+
+    v_min = min(clean_vals)
+    v_max = max(clean_vals)
+    span = max(1.0, v_max - v_min)
+    inner_w = max(1.0, width - 2 * pad_x)
+    inner_h = max(1.0, height - 2 * pad_y)
+    step_x = inner_w / max(1, len(clean_vals) - 1)
+
+    pts = []
+    for idx, val in enumerate(clean_vals):
+        x = round(pad_x + idx * step_x, 1)
+        y = round(pad_y + (1.0 - (val - v_min) / span) * inner_h, 1)
+        pts.append((x, y))
+
+    polyline_points = " ".join(f"{x},{y}" for x, y in pts)
+    area_points = f"{pts[0][0]},{height} {polyline_points} {pts[-1][0]},{height}"
+    return {
+        'polyline_points': polyline_points,
+        'area_points': area_points,
+        'last_x': pts[-1][0],
+        'last_y': pts[-1][1],
+        'has_data': len(values or []) > 0,
+    }
+
+
 @login_required
 def dashboard(request):
     can_view_db_dashboard = (
@@ -1054,12 +1091,36 @@ def dashboard(request):
         # All months before July 2026 should be 0 because we don't have data for them
         if t_month.year < 2026 or (t_month.year == 2026 and t_month.month < 7):
             avg_avail = 0.0
+            bkp_pct = 0.0
+            down_hrs = 0.0
+            has_bkp_data = False
         else:
             avg_avail = round(sum(t_avails)/len(t_avails), 2) if t_avails else 100.0
+            m_start = t_month.replace(day=1)
+            m_end = (t_month.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            m_bkps = BackupRecovery.objects.filter(record_type='Backup', date__range=(m_start, m_end))
+            if selected_db != 'All Databases':
+                m_bkps = m_bkps.filter(database__iexact=selected_db)
+            m_total_bk = m_bkps.count()
+            m_ok_bk = m_bkps.filter(outcome='Success').count() if m_total_bk > 0 else 0
+            bkp_pct = round((m_ok_bk / m_total_bk) * 100.0, 1) if m_total_bk > 0 else 0.0
+            has_bkp_data = m_total_bk > 0
+
+            down_hrs = 0.0
+            for item in filtered_t_data:
+                for col in ('planned_downtime', 'unplanned_downtime'):
+                    try:
+                        down_hrs += float(str(item.get(col, 0) or 0).replace(' hrs', '').strip())
+                    except (ValueError, TypeError):
+                        pass
+            down_hrs = round(down_hrs, 2)
 
         trend_months.append({
             'name': t_month.strftime('%b'),
             'value': avg_avail,
+            'backup_pct': bkp_pct,
+            'has_backup_data': has_bkp_data,
+            'downtime_hrs': down_hrs,
         })
         
     # Calculate dynamic target SLA based on database configurations (flat >= 99.95% default across all DB engines)
@@ -1280,6 +1341,92 @@ def dashboard(request):
         or request.user.has_perm('api.view_infrastructuredashboard')
     )
 
+    if can_view_db_dashboard and can_view_infra_dashboard:
+        req_tab = (request.GET.get('tab') or '').strip().lower()
+        if req_tab in ('infrastructure', 'infra', 'nodes'):
+            active_dashboard_tab = 'infrastructure'
+        elif req_tab in ('databases', 'db'):
+            active_dashboard_tab = 'databases'
+        elif any(k in request.GET for k in ('node_select', 'node_period_mode', 'node_month', 'node_start_date', 'node_end_date')):
+            active_dashboard_tab = 'infrastructure'
+        else:
+            active_dashboard_tab = 'databases'
+    elif can_view_db_dashboard:
+        active_dashboard_tab = 'databases'
+    else:
+        active_dashboard_tab = 'infrastructure'
+
+    db_trend_series_json = json.dumps({
+        'labels': [m['name'].upper() for m in trend_months],
+        'avail': [m['value'] for m in trend_months],
+        'backups': [m.get('backup_pct', 0.0) for m in trend_months],
+        'downtime': [m.get('downtime_hrs', 0.0) for m in trend_months],
+        'sla_target': target_sla_val,
+    })
+
+    db_engines = ['Oracle', 'MySQL', 'MS SQL Server', 'PostgreSQL']
+    conn_qs = ServerHealth.objects.filter(
+        database__in=db_engines,
+        created_at__gte=timezone.now() - timedelta(hours=24),
+    ).order_by('created_at')
+    if selected_db != 'All Databases':
+        conn_qs = conn_qs.filter(database__iexact=selected_db)
+    conn_samples = list(conn_qs.values_list('connections', 'max_connections')[:40])
+    if not conn_samples:
+        fallback_qs = ServerHealth.objects.filter(database__in=db_engines).order_by('-created_at')
+        if selected_db != 'All Databases':
+            fallback_qs = fallback_qs.filter(database__iexact=selected_db)
+        conn_samples = list(reversed(list(fallback_qs.values_list('connections', 'max_connections')[:16])))
+    db_conn_sparkline = _build_sparkline_geometry([float(c or 0) for c, _m in conn_samples], width=320, height=74)
+    total_active_conns = sum(int(item.get('connections', 0) or 0) for item in filtered_dashboard_data)
+    total_max_conns = sum(int(item.get('max_connections', 0) or 0) for item in filtered_dashboard_data)
+    db_conn_sparkline.update({
+        'connections': total_active_conns,
+        'max_connections': total_max_conns,
+        'util_pct': round((total_active_conns / total_max_conns) * 100.0, 1) if total_max_conns > 0 else 0.0,
+    })
+
+    planned_sum = 0.0
+    unplanned_sum = 0.0
+    mttr_vals = []
+    for item in filtered_dashboard_data:
+        try:
+            planned_sum += float(str(item.get('planned_downtime', 0) or 0).replace(' hrs', '').strip())
+        except (ValueError, TypeError):
+            pass
+        try:
+            unplanned_sum += float(str(item.get('unplanned_downtime', 0) or 0).replace(' hrs', '').strip())
+        except (ValueError, TypeError):
+            pass
+        try:
+            mv = float(item.get('mttr_mins', 0) or 0)
+            if mv > 0:
+                mttr_vals.append(mv)
+        except (ValueError, TypeError):
+            pass
+    planned_sum = round(planned_sum, 2)
+    unplanned_sum = round(unplanned_sum, 2)
+    total_down_sum = round(planned_sum + unplanned_sum, 2)
+    avg_mttr_overall = int(round(sum(mttr_vals) / len(mttr_vals))) if mttr_vals else 0
+
+    circ = 276.46
+    planned_frac = (planned_sum / total_down_sum) if total_down_sum > 0 else 1.0
+    unplanned_frac = (unplanned_sum / total_down_sum) if total_down_sum > 0 else 0.0
+    planned_dash = round(planned_frac * circ, 1)
+    unplanned_dash = round(unplanned_frac * circ, 1)
+    db_incidents_breakdown = {
+        'planned_hrs': planned_sum,
+        'unplanned_hrs': unplanned_sum,
+        'total_down_hrs': total_down_sum,
+        'planned_pct': round(planned_frac * 100.0, 1) if total_down_sum > 0 else 0.0,
+        'unplanned_pct': round(unplanned_frac * 100.0, 1) if total_down_sum > 0 else 0.0,
+        'avg_mttr_mins': avg_mttr_overall,
+        'planned_dash': planned_dash,
+        'unplanned_dash': unplanned_dash,
+        'unplanned_offset': round(-planned_dash, 1),
+        'has_downtime': total_down_sum > 0,
+    }
+
     context = {
         'incident_count': row[0],
         'replication_count': row[1],
@@ -1290,6 +1437,10 @@ def dashboard(request):
         'is_admin': request.user.is_admin,
         'can_view_db_dashboard': can_view_db_dashboard,
         'can_view_infra_dashboard': can_view_infra_dashboard,
+        'active_dashboard_tab': active_dashboard_tab,
+        'db_trend_series_json': db_trend_series_json,
+        'db_conn_sparkline': db_conn_sparkline,
+        'db_incidents_breakdown': db_incidents_breakdown,
         'dashboard_data': dashboard_data,
         'database_detail': database_detail,
         'selected_db': selected_db,
@@ -4336,24 +4487,35 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
         if t_month == target_month_dt and active_nodes:
             val = avg_node_up
+            ram_val = round(sum(float(n.get('memory_percent', 0) or 0) for n in active_nodes) / len(active_nodes), 1)
+            cpu_val = round(sum(float(n.get('cpu_percent', 0) or 0) for n in active_nodes) / len(active_nodes), 1)
             has_m_data = True
         elif t_month.year < 2026 or (t_month.year == 2026 and t_month.month < 10):
             # Prior to October 2026, no confirmed telemetry was commissioned
             val = 0.0
+            ram_val = 0.0
+            cpu_val = 0.0
             has_m_data = False
         elif month_qs.exists():
             prom_qs = month_qs.filter(entered_by='Prometheus')
             eff_qs = prom_qs if prom_qs.exists() else month_qs
-            avg_up = eff_qs.aggregate(Avg('uptime_percent'))['uptime_percent__avg']
+            agg_m = eff_qs.aggregate(Avg('uptime_percent'), Avg('memory_percent'), Avg('cpu_percent'))
+            avg_up = agg_m['uptime_percent__avg']
             val = round(float(avg_up), 2) if avg_up is not None else 100.0
+            ram_val = round(float(agg_m['memory_percent__avg'] or 0.0), 1)
+            cpu_val = round(float(agg_m['cpu_percent__avg'] or 0.0), 1)
             has_m_data = True
         else:
             val = 0.0
+            ram_val = 0.0
+            cpu_val = 0.0
             has_m_data = False
 
         node_trend_months.append({
             'name': t_month.strftime('%b'),
             'value': val,
+            'ram_pct': ram_val,
+            'cpu_pct': cpu_val,
             'has_data': has_m_data,
         })
 
@@ -4561,6 +4723,34 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             f"Total provisioned storage stands at {kpi_total_storage_gb} GB ({kpi_used_storage_gb} GB used, {kpi_storage_used_pct}%)."
         )
 
+    node_trend_series_json = json.dumps({
+        'labels': [m['name'].upper() for m in node_trend_months],
+        'uptime': [m['value'] for m in node_trend_months],
+        'ram': [m.get('ram_pct', 0.0) for m in node_trend_months],
+        'cpu': [m.get('cpu_pct', 0.0) for m in node_trend_months],
+        'sla_target': target_node_sla,
+    })
+
+    top_guest_vms = sorted(
+        [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off'],
+        key=lambda vm: max(float(vm.get('memory_percent', 0) or 0), float(vm.get('cpu_percent', 0) or 0)),
+        reverse=True,
+    )[:5]
+    for vm in top_guest_vms:
+        mem_p = float(vm.get('memory_percent', 0) or 0)
+        cpu_p = float(vm.get('cpu_percent', 0) or 0)
+        vm['peak_pct'] = round(max(mem_p, cpu_p), 1)
+        vm['peak_metric'] = 'RAM' if mem_p >= cpu_p else 'CPU'
+
+    infra_spark_qs = ServerHealth.objects.filter(
+        entered_by='Prometheus',
+        created_at__gte=timezone.now() - timedelta(hours=24),
+    ).order_by('created_at')
+    infra_spark_vals = [float(v or 0) for v in infra_spark_qs.values_list('memory_percent', flat=True)[:30]]
+    if not infra_spark_vals:
+        infra_spark_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes]
+    vm_fleet_sparkline = _build_sparkline_geometry(infra_spark_vals, width=320, height=74)
+
     return {
         'selected_node': selected_node,
         'prometheus_url': PROMETHEUS_URL,
@@ -4568,7 +4758,10 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         'filtered_nodes': filtered_nodes,
         'scoped_node_detail': scoped_node_detail,
         'guest_vms_summary': guest_vms_summary,
+        'top_guest_vms': top_guest_vms,
         'guest_vm_kpis': guest_vm_kpis,
+        'vm_fleet_sparkline': vm_fleet_sparkline,
+        'node_trend_series_json': node_trend_series_json,
         'ceph_dr_summary': ceph_dr_summary,
         'shared_storage_records': shared_storage_records,
         'node_capacity_records': node_capacity_records,
@@ -7804,7 +7997,7 @@ def password_change_required(request):
             update_session_auth_hash(request, request.user)
             messages.success(
                 request,
-                "Your password has been updated successfully. Welcome to DBITRAC!" if is_forced else "Your password has been changed successfully."
+                "Your password has been updated successfully. Welcome to DIMS!" if is_forced else "Your password has been changed successfully."
             )
             return redirect('dashboard')
     else:
@@ -7812,7 +8005,7 @@ def password_change_required(request):
 
     return render(request, 'password_change_required.html', {
         'form': form,
-        'title': 'Change Password Required - DBITRAC' if is_forced else 'Change Password - DBITRAC',
+        'title': 'Change Password Required - DIMS' if is_forced else 'Change Password - DIMS',
         'is_forced': is_forced,
     })
 

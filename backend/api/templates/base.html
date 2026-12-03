@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}DBITRAC - Database and Infrastructure Tracking for Reliability, Administration and Compliance{% endblock %}</title>
+    <title>{% block title %}DIMS - Database &amp; Infrastructure Monitoring System{% endblock %}</title>
     <link rel="shortcut icon" type="image/x-icon" href="/static/favicon.ico?v=3">
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico?v=3">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=3">
@@ -15,26 +15,28 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
-            /* Primaries */
-            --primary-navy: #00205B;      /* Portal Color 281C (Navy Primary) */
-            --primary-green: #70B300;     /* Portal Color 376C (Green Success) */
-            --primary-gold: #F2A900;      /* Portal Color 130C (Gold Action) */
+            /* NMS Primaries */
+            --primary-navy: #00205B;
+            --primary-green: #70B300;
+            --primary-gold: #F2A900;
 
-            /* Undertones */
-            --bg-cool: #F4F7FC;           /* Cool Lunar (Background) */
-            --bg-warm: #FBF7F0;           /* Warm Canvas (Cards) */
-            --text-dark: #3D4A5C;
-            --text-soft: #6B6B5E;
-            --border-mist: #5A7B9C;       /* Dusk Blue (Borders) */
-            --hover-teal: #1A6B6B;        /* Deep Teal (Hover) */
-            --hover-ochre: #D59400;       /* Gold Hover */
-            --accent-muted-blue: #5A7B9C; /* Dusk Blue */
+            /* Bento Light Surfaces */
+            --bg-cool: #F1F5F9;
+            --bg-warm: #F8FAFC;
+            --text-dark: #1E293B;
+            --text-soft: #64748B;
+            --border-mist: #CBD5E1;
+            --border-soft: #E6EBF2;
+            --hover-teal: #1A6B6B;
+            --hover-ochre: #D59400;
+            --accent-muted-blue: #5A7B9C;
             --pure-white: #FFFFFF;
 
             /* Derived */
-            --shadow: 0 4px 12px rgba(0, 32, 91, 0.05);
-            --radius: 6px;
-            --font-family: 'Outfit', sans-serif;
+            --shadow: 0 2px 12px rgba(0, 32, 91, 0.04);
+            --radius: 18px;
+            --radius-lg: 22px;
+            --font-family: 'Outfit', system-ui, -apple-system, sans-serif;
 
             /* Legacy compatibility mappings */
             --color-primary: var(--primary-navy);
@@ -56,158 +58,328 @@
             min-height: 100vh;
             display: flex;
             flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
         }
 
-        /* ── Navbar ── */
-        .navbar {
-            background-color: var(--primary-navy);
-            color: white;
-            padding: 0 2rem;
+        /* ── App Shell (Sidebar + Main Workspace) ── */
+        .app-shell {
+            display: flex;
+            flex: 1;
+            gap: 1.15rem;
+            max-width: 1580px;
+            width: 100%;
+            margin: 1rem auto;
+            padding: 0 1.15rem;
+            align-items: flex-start;
+        }
+        .app-main {
+            flex: 1;
+            min-width: 0;
             display: flex;
             flex-direction: column;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .navbar-inner {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.75rem 0; /* More compact, modern height */
-        }
-        .navbar-brand {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            text-decoration: none;
-            color: white;
-            transition: transform 0.2s;
-        }
-        .navbar-brand:hover {
-            transform: scale(1.01);
-        }
-        .navbar-brand svg {
-            color: var(--primary-gold);
-            filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.2));
-        }
-        .navbar h1 {
-            font-size: 1.3rem; /* Crisp, modern, compact logo size */
-            margin: 0;
-            letter-spacing: 0.5px;
-            font-weight: 400;
-        }
-        .navbar h1 span {
-            color: var(--primary-gold);
-            font-weight: 800;
-        }
-        
-        .nav-links {
-            display: flex;
-            gap: 0.35rem;
-            align-items: center;
-        }
-        .nav-links a, .nav-dropdown-trigger, .nav-logout-btn {
-            color: rgba(255, 255, 255, 0.85) !important;
-            text-decoration: none;
-            padding: 0.45rem 0.95rem;
-            border-radius: 20px;
-            transition: all 0.2s ease;
-            font-size: 0.85rem; /* Clean compact size to fit on one line */
-            font-weight: 600;
-        }
-        .nav-links a:hover, .nav-dropdown-trigger:hover, .nav-logout-btn:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: white !important;
-        }
-        
-        /* Premium Green Success active state (matching Dashboard header buttons) */
-        .nav-links a.active, .nav-dropdown-trigger.active {
-            background-color: var(--primary-green) !important;
-            color: white !important;
-            box-shadow: 0 4px 10px rgba(112, 179, 0, 0.2);
-            font-weight: 700;
-        }
-        
-        .nav-logout-btn {
-            background: none;
-            border: none;
-            cursor: pointer;
-            font-family: inherit;
         }
 
-        /* Dropdown Styles */
-        .nav-dropdown {
-            position: relative;
-            display: inline-block;
+        /* ── Mobile Top Bar (Shown < 1024px) ── */
+        .mobile-topbar {
+            display: none;
+            background: var(--pure-white);
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            padding: 0.65rem 1rem;
+            margin: 0.75rem 0.75rem 0 0.75rem;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow);
         }
-        .nav-dropdown-trigger {
-            background: none;
-            border: none;
+        .mobile-menu-btn {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: var(--primary-navy);
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ── Option A: White Floating Bento Vertical Sidebar ── */
+        .sidebar {
+            width: 234px;
+            flex-shrink: 0;
+            background: var(--pure-white);
+            border: 1px solid #e2e8f0;
+            border-radius: var(--radius-lg);
+            box-shadow: 0 4px 20px rgba(0, 32, 91, 0.05);
+            padding: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: sticky;
+            top: 1rem;
+            min-height: calc(100vh - 4.5rem);
+            transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar.collapsed {
+            width: 74px;
+            padding: 0.9rem 0.65rem;
+        }
+        .sidebar.collapsed .sb-hide,
+        .sidebar.collapsed .sb-section-title,
+        .sidebar.collapsed .sb-brand-meta,
+        .sidebar.collapsed .sb-badge-pill,
+        .sidebar.collapsed .sb-user-meta {
+            display: none !important;
+        }
+        .sidebar.collapsed .sb-link {
+            justify-content: center;
+            padding: 0.62rem;
+        }
+        .sidebar.collapsed .sb-badge-dot {
+            display: block !important;
+        }
+        .sidebar.collapsed .sb-brand-row {
+            justify-content: center;
+        }
+        .sidebar.collapsed .sb-collapse-btn {
+            display: none;
+        }
+
+        .sb-brand-row {
             display: flex;
             align-items: center;
-            gap: 0.2rem;
-            cursor: pointer;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding-bottom: 0.85rem;
+            margin-bottom: 0.85rem;
+            border-bottom: 1px solid #f1f5f9;
         }
-        .nav-dropdown-content {
+        .sb-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            text-decoration: none;
+            min-width: 0;
+        }
+        .sb-logo-mark {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: var(--primary-navy);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(0, 32, 91, 0.16);
+        }
+        .sb-logo-mark svg {
+            color: var(--primary-gold);
+        }
+        .sb-wordmark {
+            font-size: 1.15rem;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            line-height: 1.1;
+        }
+        .sb-wordmark .di { color: var(--primary-navy); }
+        .sb-wordmark .ms { color: var(--primary-green); }
+        .sb-subtitle {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sb-collapse-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+        }
+        .sb-collapse-btn:hover {
+            background: #e2e8f0;
+            color: var(--primary-navy);
+        }
+
+        .sb-group {
+            margin-bottom: 0.9rem;
+        }
+        .sb-section-title {
+            font-size: 0.66rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #94a3b8;
+            padding: 0 0.65rem;
+            margin-bottom: 0.35rem;
+        }
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 0.22rem;
+        }
+        .sb-link {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            padding: 0.56rem 0.72rem;
+            border-radius: 12px;
+            color: #475569;
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 600;
+            transition: all 0.16s ease;
+        }
+        .sb-link-left {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            min-width: 0;
+        }
+        .sb-link svg {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+        }
+        .sb-link:hover {
+            background: #f1f5f9;
+            color: var(--primary-navy);
+        }
+        .sb-link.active {
+            background: var(--primary-navy);
+            color: #ffffff !important;
+            box-shadow: 0 6px 14px rgba(0, 32, 91, 0.16);
+        }
+        .sb-badge-pill {
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 0.12rem 0.48rem;
+            border-radius: 9999px;
+            line-height: 1.2;
+        }
+        .sb-badge-dot {
             display: none;
             position: absolute;
-            top: 100%;
-            right: 0;
-            background-color: var(--primary-navy);
-            min-width: 170px;
-            box-shadow: var(--shadow);
-            border-radius: 6px;
-            z-index: 1000;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            overflow: visible;
-            margin-top: 0.35rem;
+            top: 7px;
+            right: 7px;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ef4444;
         }
-        /* Bridge the hover gap between button and dropdown */
-        .nav-dropdown-content::before {
-            content: '';
-            position: absolute;
-            top: -10px;
-            left: 0;
-            right: 0;
-            height: 10px;
-            background: transparent;
+
+        .sb-footer {
+            padding-top: 0.75rem;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
         }
-        .nav-dropdown-content a {
-            color: rgba(255, 255, 255, 0.9) !important;
-            padding: 0.6rem 1.2rem !important;
+        .sb-user-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 0.5rem 0.6rem;
+        }
+        .sb-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--primary-navy);
+            color: var(--primary-gold);
+            font-size: 0.74rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            text-transform: uppercase;
+        }
+        .sb-user-meta {
+            min-width: 0;
+            flex: 1;
+            line-height: 1.2;
+        }
+        .sb-username {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--primary-navy);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sb-user-links {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin-top: 0.15rem;
+            font-size: 0.68rem;
+        }
+        .sb-user-links a, .sb-logout-link {
+            color: #64748b;
             text-decoration: none;
-            display: block;
-            font-size: 0.82rem;
-            transition: all 0.2s ease;
-            border-radius: 0;
-            font-weight: 500;
-        }
-        .nav-dropdown-content a:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: white !important;
-            font-weight: 600;
-        }
-        .nav-dropdown-content .dropdown-logout-btn {
-            width: 100%;
-            text-align: left;
             background: none;
             border: none;
-            color: rgba(255, 255, 255, 0.9);
-            padding: 0.6rem 1.2rem;
-            font-size: 0.82rem;
-            font-family: inherit;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            font-weight: 500;
-            display: block;
-        }
-        .nav-dropdown-content .dropdown-logout-btn:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: #fca5a5;
+            padding: 0;
+            font-size: 0.68rem;
             font-weight: 600;
+            cursor: pointer;
         }
-        .nav-dropdown:hover .nav-dropdown-content,
-        .nav-dropdown.open .nav-dropdown-content {
-            display: block;
+        .sb-user-links a:hover, .sb-logout-link:hover {
+            color: var(--primary-navy);
+            text-decoration: underline;
+        }
+
+        @media (max-width: 1024px) {
+            .mobile-topbar {
+                display: flex;
+            }
+            .app-shell {
+                flex-direction: column;
+                margin: 0.75rem auto;
+                padding: 0 0.75rem;
+            }
+            .sidebar {
+                display: none;
+                width: 100% !important;
+                min-height: auto;
+                position: static;
+            }
+            .sidebar.mobile-open {
+                display: flex;
+            }
+            .sidebar.collapsed {
+                width: 100% !important;
+            }
+            .sb-collapse-btn {
+                display: none !important;
+            }
         }
 
         /* ── Export Dropdown ── */
@@ -220,13 +392,14 @@
             position: absolute;
             right: 0;
             background-color: #ffffff;
-            min-width: 160px;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            min-width: 180px;
+            box-shadow: 0 12px 24px -4px rgba(15, 23, 42, 0.12);
             border: 1px solid #e2e8f0;
-            border-radius: 6px;
+            border-radius: 14px;
             z-index: 1000;
-            margin-top: 4px;
+            margin-top: 6px;
             overflow: visible;
+            padding: 0.3rem;
         }
         .export-dropdown-content::before {
             content: '';
@@ -248,16 +421,9 @@
             display: block;
             font-size: 0.8rem;
             font-weight: 600;
+            border-radius: 10px;
             transition: background-color 0.15s;
             text-align: left;
-        }
-        .export-dropdown-content a:first-child {
-            border-top-left-radius: 5px;
-            border-top-right-radius: 5px;
-        }
-        .export-dropdown-content a:last-child {
-            border-bottom-left-radius: 5px;
-            border-bottom-right-radius: 5px;
         }
         .export-dropdown-content a:hover {
             background-color: #f1f5f9;
@@ -266,19 +432,19 @@
 
         /* ── Container & Card ── */
         .container {
-            max-width: 95%;
-            margin: 2rem auto;
-            padding: 0 1rem;
-            flex: 1;
             width: 100%;
+            max-width: 100%;
+            margin: 0;
+            padding: 0;
+            flex: 1;
         }
         .card {
-            background: var(--pure-white); /* Pure White (clean card background) */
-            border-radius: var(--radius);
+            background: var(--pure-white);
+            border-radius: var(--radius-lg);
             box-shadow: var(--shadow);
-            padding: 2rem;
+            padding: 1.5rem 1.75rem;
             margin-bottom: 1rem;
-            border: 1px solid rgba(90, 123, 156, 0.15); /* Soft Dusk Blue (Borders) */
+            border: 1px solid var(--border-soft);
         }
 
         /* ── Page headings ── */
@@ -286,24 +452,27 @@
             border-left: none;
             padding-left: 0;
             color: var(--primary-navy);
-            font-weight: 700;
+            font-weight: 800;
         }
 
         /* ── Buttons ── */
         .btn {
-            display: inline-block;
-            padding: 0.55rem 1.4rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            padding: 0.5rem 1.2rem;
             border: none;
-            border-radius: 30px;
+            border-radius: 9999px;
             cursor: pointer;
             text-decoration: none;
-            font-size: 0.9rem;
+            font-size: 0.84rem;
             font-weight: 600;
-            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            transition: background-color 0.18s, transform 0.1s, box-shadow 0.18s;
         }
         .btn:hover {
             transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(0, 37, 105, 0.12);
+            box-shadow: 0 4px 12px rgba(0, 32, 91, 0.14);
         }
         .btn:active {
             transform: translateY(0);
@@ -313,7 +482,7 @@
             color: white;
         }
         .btn-primary:hover {
-            background-color: #001a4a;
+            background-color: #0a347d;
         }
         .btn-success {
             background-color: var(--primary-green);
@@ -329,38 +498,40 @@
         .btn-danger:hover {
             background-color: var(--hover-ochre);
         }
-        /* accent-toned secondary action */
         .btn-accent {
             background-color: var(--primary-gold);
             color: #1f2a38;
-            font-weight: 600;
+            font-weight: 700;
         }
         .btn-accent:hover {
             background-color: var(--hover-ochre);
         }
 
-        /* ── Tables ── */
+        /* ── Tables (Clean Borderless Bento Look across all tabs) ── */
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 1rem;
+            margin-top: 0.75rem;
         }
         th, td {
-            padding: 0.8rem 1.2rem;
+            padding: 0.75rem 0.9rem;
             text-align: left;
-            border-bottom: 1px solid rgba(90, 123, 156, 0.15); /* Dusk Blue (Borders) */
+            border-bottom: 1px solid #f1f5f9;
         }
         th {
-            background-color: var(--bg-cool); /* Cool Lunar (Background) */
-            color: var(--primary-navy);
+            background-color: #f8fafc;
+            color: #64748b;
+            font-size: 0.72rem;
             font-weight: 700;
-            border-bottom: 2px solid var(--primary-navy);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1.5px solid #e2e8f0;
         }
         tr:nth-child(even) {
-            background-color: var(--bg-warm); /* Warm Canvas (Cards/Alternating Rows) */
+            background-color: #ffffff;
         }
-        tr:hover {
-            background-color: #e6eefb !important; /* Cool Lunar Hover */
+        tbody tr:hover {
+            background-color: #f8fafc !important;
         }
 
         /* ── Forms ── */
@@ -369,27 +540,32 @@
         }
         .form-group label {
             display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-            color: var(--text-dark);
+            margin-bottom: 0.4rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
         }
         .form-group input,
         .form-group select,
         .form-group textarea {
             width: 100%;
-            padding: 0.5rem;
-            border: 1px solid var(--border-mist);
-            border-radius: var(--radius);
-            font-size: 1rem;
-            transition: border-color 0.2s, box-shadow 0.2s;
+            padding: 0.58rem 0.85rem;
+            border: 1px solid #dbe2ea;
+            border-radius: 12px;
+            background: #f8fafc;
+            font-size: 0.9rem;
+            transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
             color: var(--text-dark);
         }
         .form-group input:focus,
         .form-group select:focus,
         .form-group textarea:focus {
             outline: none;
-            border-color: var(--primary-gold);
-            box-shadow: 0 0 0 3px rgba(241, 171, 0, 0.25);
+            background: #ffffff;
+            border-color: var(--primary-navy);
+            box-shadow: 0 0 0 3px rgba(0, 32, 91, 0.12);
         }
 
         /* ── Flash messages ── */
@@ -397,173 +573,283 @@
             margin-bottom: 1rem;
         }
         .message {
-            padding: 0.75rem 1rem;
-            border-radius: var(--radius);
+            padding: 0.8rem 1.15rem;
+            border-radius: 14px;
             margin-bottom: 0.5rem;
+            font-size: 0.86rem;
+            font-weight: 600;
         }
         .message.success {
             background-color: var(--primary-green);
             color: white;
-            border: 1px solid var(--primary-green);
         }
         .message.error {
             background-color: var(--primary-gold);
             color: #1f2a38;
-            border: 1px solid var(--primary-gold);
         }
 
-        /* ── Dashboard ── */
+        /* ── Dashboard Grid Compatibility ── */
         .dashboard-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1.5rem;
+            gap: 1.25rem;
         }
         .stat-card {
-            background: var(--bg-warm); /* Warm Canvas (Cards) */
-            border-radius: var(--radius);
-            padding: 1.5rem;
+            background: var(--pure-white);
+            border-radius: var(--radius-lg);
+            padding: 1.35rem;
             box-shadow: var(--shadow);
             text-align: center;
-            border-top: 4px solid var(--primary-gold);
-            border-left: 1px solid rgba(90, 123, 156, 0.25); /* Dusk Blue (Borders) */
-            border-right: 1px solid rgba(90, 123, 156, 0.25);
-            border-bottom: 1px solid rgba(90, 123, 156, 0.25);
+            border: 1px solid var(--border-soft);
             transition: transform 0.15s, border-color 0.15s;
         }
         .stat-card:hover {
-            transform: translateY(-3px);
-            border-color: var(--hover-teal); /* Deep Teal (Hover) */
+            transform: translateY(-2px);
+            border-color: var(--primary-navy);
         }
         .stat-card h3 {
-            font-size: 2.2rem;
+            font-size: 2rem;
             color: var(--primary-navy);
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.4rem;
         }
         .stat-card p {
             color: var(--text-soft);
-            font-size: 0.9rem;
+            font-size: 0.88rem;
         }
 
-        /* ── Accent badge (reusable) ── */
         .badge-accent {
             display: inline-block;
             background-color: var(--primary-gold);
             color: #1f2a38;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             font-weight: 700;
-            padding: 0.15rem 0.5rem;
-            border-radius: 3px;
+            padding: 0.18rem 0.55rem;
+            border-radius: 9999px;
             letter-spacing: 0.03em;
         }
+
         .footer {
             text-align: center;
-            padding: 2rem 1rem;
+            padding: 1.5rem 1rem 1.75rem;
             margin-top: auto;
             color: var(--text-soft);
-            font-size: 0.9rem;
-            border-top: none;
+            font-size: 0.82rem;
         }
         .footer a {
-            color: var(--accent-muted-blue);
+            color: var(--primary-navy);
+            font-weight: 600;
             text-decoration: none;
         }
         .footer a:hover {
-            color: var(--primary-navy);
             text-decoration: underline;
+        }
+
+        @media print {
+            .sidebar, .mobile-topbar, .footer {
+                display: none !important;
+            }
+            .app-shell {
+                display: block;
+                margin: 0;
+                padding: 0;
+            }
+            body {
+                background: #ffffff;
+            }
         }
     </style>
 </head>
 <body>
     {% block navbar %}
-    <nav class="navbar">
-        <div class="navbar-inner">
-            <a href="/" class="navbar-brand">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    {% if user.is_authenticated %}
+    <div class="mobile-topbar">
+        <a href="{% url 'dashboard' %}" class="sb-brand">
+            <div class="sb-logo-mark" style="width: 32px; height: 32px; border-radius: 10px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                     <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
                     <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
                     <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
                 </svg>
-                <div style="display: flex; flex-direction: column; line-height: 1.15;">
-                    <div style="font-size: 1.35rem; font-weight: 900; letter-spacing: 1.5px; color: white; display: flex; align-items: center;">
-                        <span style="color: var(--primary-gold);">DBI</span>TRAC
-                    </div>
-                    <span style="font-size: 0.65rem; color: rgba(255, 255, 255, 0.75); font-style: italic; font-family: 'Georgia', serif; letter-spacing: 0.2px;">Database and Infrastructure Tracking for Reliability, Administration and Compliance</span>
-                </div>
-            </a>
-            <div class="nav-links">
-                {% if user.is_authenticated %}
-                    {% if user.is_admin or perms.api.view_databasedashboard or perms.api.view_infrastructuredashboard %}
-                    <a href="{% url 'dashboard' %}">Dashboard</a>
-                    {% endif %}
-                    {% if user.is_admin or user.is_superuser or perms.api.view_incidentregister or perms.api.view_databaseincident or perms.api.view_infrastructureincident %}
-                        {% if not perms.api.view_databaseincident and not perms.api.view_incidentregister and not user.is_admin and not user.is_superuser and perms.api.view_infrastructureincident %}
-                        <a href="{% url 'incident_list' %}?tab=infrastructure">Incidents</a>
-                        {% else %}
-                        <a href="{% url 'incident_list' %}">Incidents</a>
-                        {% endif %}
-                    {% endif %}
-                    {% if pending_staging_count > 0 %}
-                        {% if user.is_admin or user.is_superuser or perms.api.view_incidentregister or perms.api.view_incidentstaging or perms.api.view_databaseincident or perms.api.view_infrastructureincident or is_sysadmin_user or perms.api.view_infrastructuredashboard %}
-                    <a href="{% url 'incident_staging_list' %}" style="display: inline-flex; align-items: center;">
-                        Staging
-                        <span style="background-color: #ef4444; color: #ffffff; font-size: 0.72rem; font-weight: 800; padding: 0.15rem 0.45rem; border-radius: 9999px; margin-left: 0.35rem; line-height: 1; display: inline-block;">{{ pending_staging_count }}</span>
-                    </a>
-                        {% endif %}
-                    {% endif %}
-                    {% if user.is_admin or perms.api.view_replicationmonitor %}
-                    <a href="{% url 'replication_list' %}">Replication</a>
-                    {% endif %}
-                    {% if user.is_admin or perms.api.view_backuprecovery %}
-                    <a href="{% url 'backup_list' %}">Backups</a>
-                    {% endif %}
-                    {% if user.is_admin or perms.api.view_serverhealth %}
-                    <a href="{% url 'server_health_list' %}">Health</a>
-                    {% endif %}
-                    {% if user.is_admin or user.is_superuser or perms.api.view_maintenanceregister or perms.api.view_databasemaintenance or perms.api.view_infrastructuremaintenance %}
-                        {% if not perms.api.view_databasemaintenance and not perms.api.view_maintenanceregister and not user.is_admin and not user.is_superuser and perms.api.view_infrastructuremaintenance %}
-                        <a href="{% url 'maintenance_list' %}?tab=infrastructure">Maintenance</a>
-                        {% else %}
-                        <a href="{% url 'maintenance_list' %}">Maintenance</a>
-                        {% endif %}
-                    {% endif %}
-                    {% if user.is_admin or user.is_superuser or perms.api.view_capacityplanning or perms.api.view_databasecapacity or perms.api.view_infrastructurecapacity %}
-                        {% if not perms.api.view_databasecapacity and not perms.api.view_capacityplanning and not user.is_admin and not user.is_superuser and perms.api.view_infrastructurecapacity %}
-                        <a href="{% url 'capacity_list' %}?tab=infrastructure">Capacity</a>
-                        {% else %}
-                        <a href="{% url 'capacity_list' %}">Capacity</a>
-                        {% endif %}
-                    {% endif %}
-                    {% if user.is_admin %}
-                    <div class="nav-dropdown">
-                        <button class="nav-dropdown-trigger">Admin ▾</button>
-                        <div class="nav-dropdown-content">
-                            <a href="{% url 'sla_config_list' %}">SLA Config</a>
-                            <a href="{% url 'holiday_list' %}">Public Holidays</a>
+            </div>
+            <div class="sb-wordmark"><span class="di">DI</span><span class="ms">MS</span></div>
+        </a>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+            {% if pending_staging_count > 0 %}
+                <a href="{% url 'incident_staging_list' %}" class="sb-badge-pill" style="text-decoration: none;">{{ pending_staging_count }} Staging</a>
+            {% endif %}
+            <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Toggle Menu">&#9776;</button>
+        </div>
+    </div>
+    {% endif %}
+    {% endblock %}
+
+    <div class="app-shell">
+        {% block sidebar %}
+        {% if user.is_authenticated %}
+        <aside class="sidebar" id="appSidebar">
+            <div>
+                <div class="sb-brand-row">
+                    <a href="{% url 'dashboard' %}" class="sb-brand">
+                        <div class="sb-logo-mark">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                            </svg>
                         </div>
+                        <div class="sb-brand-meta">
+                            <div class="sb-wordmark"><span class="di">DI</span><span class="ms">MS</span></div>
+                            <div class="sb-subtitle">DB &amp; Infra Monitor</div>
+                        </div>
+                    </a>
+                    <button type="button" class="sb-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse / Expand Sidebar">&#8644;</button>
+                </div>
+
+                {% if user.is_admin or perms.api.view_databasedashboard or perms.api.view_infrastructuredashboard %}
+                <div class="sb-group">
+                    <div class="sb-section-title">Overview</div>
+                    <nav class="sidebar-nav">
+                        <a href="{% url 'dashboard' %}" class="sb-link">
+                            <span class="sb-link-left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                                <span class="sb-hide">Dashboard</span>
+                            </span>
+                        </a>
+                    </nav>
+                </div>
+                {% endif %}
+
+                <div class="sb-group">
+                    <div class="sb-section-title">Operations</div>
+                    <nav class="sidebar-nav">
+                        {% if user.is_admin or user.is_superuser or perms.api.view_incidentregister or perms.api.view_databaseincident or perms.api.view_infrastructureincident %}
+                            {% if not perms.api.view_databaseincident and not perms.api.view_incidentregister and not user.is_admin and not user.is_superuser and perms.api.view_infrastructureincident %}
+                            <a href="{% url 'incident_list' %}?tab=infrastructure" class="sb-link">
+                            {% else %}
+                            <a href="{% url 'incident_list' %}" class="sb-link">
+                            {% endif %}
+                                <span class="sb-link-left">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                    <span class="sb-hide">Incidents</span>
+                                </span>
+                            </a>
+                        {% endif %}
+
+                        {% if pending_staging_count > 0 %}
+                            {% if user.is_admin or user.is_superuser or perms.api.view_incidentregister or perms.api.view_incidentstaging or perms.api.view_databaseincident or perms.api.view_infrastructureincident or is_sysadmin_user or perms.api.view_infrastructuredashboard %}
+                            <a href="{% url 'incident_staging_list' %}" class="sb-link">
+                                <span class="sb-link-left">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                                    <span class="sb-hide">Staging</span>
+                                </span>
+                                <span class="sb-badge-pill">{{ pending_staging_count }}</span>
+                                <span class="sb-badge-dot"></span>
+                            </a>
+                            {% endif %}
+                        {% endif %}
+
+                        {% if user.is_admin or user.is_superuser or perms.api.view_maintenanceregister or perms.api.view_databasemaintenance or perms.api.view_infrastructuremaintenance %}
+                            {% if not perms.api.view_databasemaintenance and not perms.api.view_maintenanceregister and not user.is_admin and not user.is_superuser and perms.api.view_infrastructuremaintenance %}
+                            <a href="{% url 'maintenance_list' %}?tab=infrastructure" class="sb-link">
+                            {% else %}
+                            <a href="{% url 'maintenance_list' %}" class="sb-link">
+                            {% endif %}
+                                <span class="sb-link-left">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                                    <span class="sb-hide">Maintenance</span>
+                                </span>
+                            </a>
+                        {% endif %}
+                    </nav>
+                </div>
+
+                <div class="sb-group">
+                    <div class="sb-section-title">Monitoring</div>
+                    <nav class="sidebar-nav">
+                        {% if user.is_admin or perms.api.view_replicationmonitor %}
+                        <a href="{% url 'replication_list' %}" class="sb-link">
+                            <span class="sb-link-left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                                <span class="sb-hide">Replication</span>
+                            </span>
+                        </a>
+                        {% endif %}
+
+                        {% if user.is_admin or perms.api.view_backuprecovery %}
+                        <a href="{% url 'backup_list' %}" class="sb-link">
+                            <span class="sb-link-left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                <span class="sb-hide">Backups</span>
+                            </span>
+                        </a>
+                        {% endif %}
+
+                        {% if user.is_admin or perms.api.view_serverhealth %}
+                        <a href="{% url 'server_health_list' %}" class="sb-link">
+                            <span class="sb-link-left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                                <span class="sb-hide">Server Health</span>
+                            </span>
+                        </a>
+                        {% endif %}
+
+                        {% if user.is_admin or user.is_superuser or perms.api.view_capacityplanning or perms.api.view_databasecapacity or perms.api.view_infrastructurecapacity %}
+                            {% if not perms.api.view_databasecapacity and not perms.api.view_capacityplanning and not user.is_admin and not user.is_superuser and perms.api.view_infrastructurecapacity %}
+                            <a href="{% url 'capacity_list' %}?tab=infrastructure" class="sb-link">
+                            {% else %}
+                            <a href="{% url 'capacity_list' %}" class="sb-link">
+                            {% endif %}
+                                <span class="sb-link-left">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                                    <span class="sb-hide">Capacity</span>
+                                </span>
+                            </a>
+                        {% endif %}
+                    </nav>
+                </div>
+            </div>
+
+            <div class="sb-footer">
+                {% if user.is_admin %}
+                <nav class="sidebar-nav">
+                    <a href="{% url 'sla_config_list' %}" class="sb-link">
+                        <span class="sb-link-left">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                            <span class="sb-hide">SLA Config</span>
+                        </span>
+                    </a>
+                    <a href="{% url 'holiday_list' %}" class="sb-link">
+                        <span class="sb-link-left">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                            <span class="sb-hide">Public Holidays</span>
+                        </span>
+                    </a>
+                </nav>
+                {% endif %}
+
+                <div class="sb-user-card">
+                    <div class="sb-avatar" onclick="if (document.getElementById('appSidebar').classList.contains('collapsed')) toggleSidebarCollapse();" title="{{ user.username }}" style="cursor: pointer;">
+                        {{ user.username|slice:":2"|upper }}
                     </div>
-                    {% endif %}
-                    <div class="nav-dropdown">
-                        <button class="nav-dropdown-trigger" style="display: flex; align-items: center; gap: 0.35rem;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                            {{ user.username }} ▾
-                        </button>
-                        <div class="nav-dropdown-content">
-                            <a href="{% url 'password_change_required' %}">Change Password</a>
-                            <form id="logout-form" method="post" action="{% url 'logout' %}" style="margin: 0;">
+                    <div class="sb-user-meta">
+                        <div class="sb-username">{{ user.username }}</div>
+                        <div class="sb-user-links">
+                            <a href="{% url 'password_change_required' %}">Password</a>
+                            <span style="color: #cbd5e1;">&bull;</span>
+                            <form id="logout-form" method="post" action="{% url 'logout' %}" style="margin: 0; display: inline;">
                                 {% csrf_token %}
-                                <button type="submit" class="dropdown-logout-btn">Logout</button>
+                                <button type="submit" class="sb-logout-link">Logout</button>
                             </form>
                         </div>
                     </div>
-                {% else %}
-                    <a href="{% url 'login' %}">Login</a>
-                {% endif %}
+                </div>
             </div>
-        </div>
-    </nav>
-    {% endblock %}
+        </aside>
+        {% endif %}
+        {% endblock %}
 
-    <div class="container">
+        <div class="app-main">
+            <div class="container">
                 {% if messages %}
                     <div class="messages">
                         {% for message in messages %}
@@ -573,16 +859,39 @@
                 {% endif %}
 
                 {% block content %}{% endblock %}
+            </div>
+        </div>
     </div>
 
     <script>
+        function toggleSidebarCollapse() {
+            const sb = document.getElementById('appSidebar');
+            if (!sb) return;
+            sb.classList.toggle('collapsed');
+            try {
+                localStorage.setItem('dims_sidebar_collapsed', sb.classList.contains('collapsed') ? '1' : '0');
+            } catch (e) {}
+        }
+        function toggleMobileSidebar() {
+            const sb = document.getElementById('appSidebar');
+            if (sb) sb.classList.toggle('mobile-open');
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
-            // Highlight the active nav link based on current URL
+            const sb = document.getElementById('appSidebar');
+            if (sb) {
+                try {
+                    if (localStorage.getItem('dims_sidebar_collapsed') === '1') {
+                        sb.classList.add('collapsed');
+                    }
+                } catch (e) {}
+            }
+
+            // Highlight active sidebar link based on current URL
             const currentPath = window.location.pathname;
-            document.querySelectorAll('.nav-links a').forEach(function(link) {
+            document.querySelectorAll('.sidebar-nav a').forEach(function(link) {
                 const linkPath = new URL(link.href, window.location.origin).pathname;
                 if (linkPath !== '/' && currentPath.startsWith(linkPath)) {
-                    // Avoid highlighting 'Incidents' tab when visiting 'Staging Area'
                     if (linkPath === '/incidents/' && currentPath.startsWith('/incidents/staging/')) {
                         // Skip
                     } else {
@@ -634,7 +943,7 @@
                     const ha = parseFloat(hoursAchieved.value);
                     const tg = parseFloat(target.value);
                     const upd = parseFloat(unplannedDowntime ? unplannedDowntime.value : 0) || 0;
-                    
+
                     if (!isNaN(ha) && !isNaN(tg) && tg > 0) {
                         const availableHours = tg - upd;
                         if (availableHours > 0) {
@@ -658,7 +967,6 @@
             const isLoginPage = path.includes('/login/');
             const isDataEntryPage = path.includes('/create/') || path.includes('/edit/') || isLoginPage;
 
-            // Track last activity in localStorage (persists across reloads/tabs)
             function resetActivityTimer() {
                 if (!isLoginPage) {
                     localStorage.setItem('lastActivity', Date.now().toString());
@@ -666,18 +974,15 @@
             }
 
             if (!isLoginPage) {
-                // Initialize timestamp if not present
                 if (!localStorage.getItem('lastActivity')) {
                     resetActivityTimer();
                 }
 
-                // Reset timer on user interaction
                 const activityEvents = ['mousemove', 'mousedown', 'click', 'scroll', 'keydown', 'touchstart'];
                 activityEvents.forEach(event => {
                     window.addEventListener(event, resetActivityTimer, { passive: true });
                 });
 
-                // Periodically check for complete inactivity (20 minutes = 1200000 ms)
                 const inactivityInterval = setInterval(() => {
                     const lastActivity = parseInt(localStorage.getItem('lastActivity') || '0');
                     const timeSinceLastActivity = Date.now() - lastActivity;
@@ -691,40 +996,21 @@
                             window.location.href = "{% url 'logout' %}";
                         }
                     }
-                }, 15000); // Check every 15 seconds
+                }, 15000);
             }
 
-            // Auto-refresh page every 10 minutes, but only if user was active recently
             if (!isDataEntryPage) {
                 setTimeout(() => {
                     const lastActivity = parseInt(localStorage.getItem('lastActivity') || '0');
                     const timeSinceLastActivity = Date.now() - lastActivity;
 
-                    // Only reload if user was active in the last 5 minutes (300000 ms)
                     if (timeSinceLastActivity < 300000) {
                         window.location.reload();
-                    } else {
-                        console.log("Auto-refresh skipped due to user inactivity.");
                     }
                 }, 600000);
             }
 
-            // Toggle dropdown menus on click and close on click outside
-            document.querySelectorAll('.nav-dropdown-trigger').forEach(trigger => {
-                trigger.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const dropdown = trigger.closest('.nav-dropdown');
-                    document.querySelectorAll('.nav-dropdown.open').forEach(d => {
-                        if (d !== dropdown) d.classList.remove('open');
-                    });
-                    if (dropdown) dropdown.classList.toggle('open');
-                });
-            });
-            document.addEventListener('click', () => {
-                document.querySelectorAll('.nav-dropdown.open').forEach(d => d.classList.remove('open'));
-            });
-
-            // Toggle export dropdowns on click and close on click outside
+            // Export dropdown click toggles
             document.querySelectorAll('.export-dropdown').forEach(dropdown => {
                 const btn = dropdown.querySelector('button');
                 if (btn) {
@@ -734,17 +1020,12 @@
                         document.querySelectorAll('.export-dropdown.open').forEach(d => {
                             if (d !== dropdown) d.classList.remove('open');
                         });
-                        if (!isOpen) {
-                            dropdown.classList.add('open');
-                        } else {
-                            dropdown.classList.remove('open');
-                        }
+                        if (!isOpen) dropdown.classList.add('open');
+                        else dropdown.classList.remove('open');
                     });
                 }
                 dropdown.querySelectorAll('.export-dropdown-content a').forEach(item => {
-                    item.addEventListener('click', () => {
-                        dropdown.classList.remove('open');
-                    });
+                    item.addEventListener('click', () => dropdown.classList.remove('open'));
                 });
             });
             document.addEventListener('click', (e) => {
@@ -756,7 +1037,7 @@
     </script>
 
     <footer class="footer">
-        <p>&copy; 2026 DBITRAC &mdash; Database and Infrastructure Tracking for Reliability, Administration and Compliance{% if request.resolver_match.url_name == 'dashboard' %} | <a href="{% url 'about' %}">About DBITRAC</a>{% endif %}</p>
+        <p>&copy; 2026 DIMS &mdash; Database &amp; Infrastructure Monitoring System{% if request.resolver_match.url_name == 'dashboard' %} | <a href="{% url 'about' %}">About DIMS</a>{% endif %}</p>
     </footer>
 </body>
 </html>
