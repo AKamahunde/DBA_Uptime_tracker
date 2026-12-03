@@ -995,75 +995,59 @@
             </div>
         </div>
 
-        <!-- Col 2 (5/12): Guest Virtual Machines (Expanded Space for Fleet Bars & Key) -->
-        <div class="bento-card bento-col-5" style="justify-content: space-between; gap: 0.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap;">
+        <!-- Col 2 (5/12): Hypervisor 6-Month Uptime & Load Trend -->
+        <div class="bento-card bento-col-5">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.65rem; flex-wrap: wrap;">
                 <div>
-                    <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">Guest Virtual Machines</div>
-                    <div style="font-size: 1.02rem; font-weight: 700; color: #00205B; margin-top: 0.25rem; line-height: 1.35;">{{ guest_vm_kpis.vms_healthy_display }}</div>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor Uptime &amp; Load Trend</h3>
+                    <div id="nodeBarSub" style="font-size: 0.74rem; color: #64748b;">6-Month hypervisor availability (%)</div>
                 </div>
-                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center;">
-                    <span class="status-pill pill-navy tabular-nums">RAM {{ guest_vm_kpis.fleet_avg_mem }}</span>
-                    <span class="status-pill pill-slate tabular-nums">CPU {{ guest_vm_kpis.fleet_avg_cpu }}</span>
-                    <span class="status-pill pill-slate tabular-nums">Disk {{ guest_vm_kpis.fleet_avg_disk }}</span>
+                <div class="pill-group">
+                    <button type="button" onclick="renderNodeChart('uptime', this)" class="pill-tab node-bar-btn active">Uptime %</button>
+                    <button type="button" onclick="renderNodeChart('ram', this)" class="pill-tab node-bar-btn">RAM %</button>
+                    <button type="button" onclick="renderNodeChart('cpu', this)" class="pill-tab node-bar-btn">CPU %</button>
                 </div>
             </div>
 
-            <div>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-                    <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">Top {{ vm_fleet_sparkline.bars|length }} active VMs by RAM utilization (%)</span>
-                    <a href="{% url 'server_health_list' %}?tab=vms" style="font-size: 0.72rem; font-weight: 700; color: #00205B; text-decoration: none;">All {{ guest_vm_kpis.total_vms_count }} VMs &rarr;</a>
-                </div>
-                <svg viewBox="0 0 440 130" style="width: 100%; height: auto; display: block;">
-                    {% if vm_fleet_sparkline.bars %}
-                    <line x1="8" y1="114" x2="432" y2="114" stroke="#e2e8f0" stroke-width="1" />
-                    {% for b in vm_fleet_sparkline.bars %}
-                    <text x="{{ b.cx }}" y="{{ b.value_y }}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#00205B">{{ b.val_disp }}%</text>
-                    <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}">
-                        <title>{{ b.title }}</title>
-                    </rect>
-                    <text x="{{ b.cx }}" y="{{ b.label_y }}" text-anchor="middle" font-size="9" font-weight="600" fill="#64748b">{{ b.short_label }}</text>
-                    {% endfor %}
-                    {% else %}
-                    <line x1="10" y1="95" x2="430" y2="95" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
-                    {% endif %}
-                </svg>
+            <div style="width: 100%; overflow-x: auto;">
+                <svg id="nodeBarSvg" viewBox="0 0 460 205" style="width: 100%; height: auto; min-width: 310px;"></svg>
             </div>
 
-            {% if vm_fleet_sparkline.bars %}
-            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.9rem; padding-top: 0.65rem; border-top: 1px solid #f1f5f9; font-size: 0.71rem; color: #475569;">
-                {% for b in vm_fleet_sparkline.bars %}
-                <span style="display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0;" title="{{ b.title }}">
-                    <span style="width: 8px; height: 8px; border-radius: 2px; background: {{ b.legend_color }}; flex-shrink: 0;"></span>
-                    <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600;">{{ b.legend_name }}</span>
-                </span>
-                {% endfor %}
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 0.65rem; font-size: 0.72rem; color: #64748b;">
+                <span>6-Month Avg: <strong style="color: #00205B;">{{ node_trend_recent_avg }}%</strong></span>
+                <span style="font-weight: 600; color: #3f6e00;">Target SLA: &ge; {{ target_node_sla }}%</span>
             </div>
-            {% endif %}
         </div>
 
-        <!-- Col 3 (4/12): Hypervisor 6-Month Uptime Trend + Node Alerts -->
+        <!-- Col 3 (4/12): Guest Virtual Machines Summary + Node Alerts -->
         <div class="bento-col-4">
-            <div class="bento-card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.55rem;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap;">
+            <div class="bento-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 0.7rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                     <div>
-                        <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700; color: #00205B;">Hypervisor Uptime &amp; Load</h3>
-                        <div id="nodeBarSub" style="font-size: 0.7rem; color: #64748b;">6-Month hypervisor availability (%)</div>
+                        <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">Guest Virtual Machines</div>
+                        <div style="font-size: 1.02rem; font-weight: 700; color: #00205B; margin-top: 0.28rem; line-height: 1.35;">{{ guest_vm_kpis.vms_healthy_display }}</div>
                     </div>
-                    <div class="pill-group">
-                        <button type="button" onclick="renderNodeChart('uptime', this)" class="pill-tab node-bar-btn active">Uptime %</button>
-                        <button type="button" onclick="renderNodeChart('ram', this)" class="pill-tab node-bar-btn">RAM %</button>
-                        <button type="button" onclick="renderNodeChart('cpu', this)" class="pill-tab node-bar-btn">CPU %</button>
+                    <span class="status-pill pill-navy tabular-nums">Avg {{ guest_vm_kpis.fleet_avg_uptime }}</span>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem;">
+                    <div style="background: #f8fafc; border-radius: 12px; padding: 0.5rem 0.6rem;">
+                        <div style="font-size: 0.65rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Avg RAM</div>
+                        <div class="tabular-nums" style="font-size: 0.95rem; font-weight: 700; color: #00205B; margin-top: 0.1rem;">{{ guest_vm_kpis.fleet_avg_mem }}</div>
+                    </div>
+                    <div style="background: #f8fafc; border-radius: 12px; padding: 0.5rem 0.6rem;">
+                        <div style="font-size: 0.65rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Avg CPU</div>
+                        <div class="tabular-nums" style="font-size: 0.95rem; font-weight: 700; color: #00205B; margin-top: 0.1rem;">{{ guest_vm_kpis.fleet_avg_cpu }}</div>
+                    </div>
+                    <div style="background: #f8fafc; border-radius: 12px; padding: 0.5rem 0.6rem;">
+                        <div style="font-size: 0.65rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Avg Disk</div>
+                        <div class="tabular-nums" style="font-size: 0.95rem; font-weight: 700; color: #00205B; margin-top: 0.1rem;">{{ guest_vm_kpis.fleet_avg_disk }}</div>
                     </div>
                 </div>
 
-                <div style="width: 100%; overflow-x: auto;">
-                    <svg id="nodeBarSvg" viewBox="0 0 460 205" style="width: 100%; height: auto; min-width: 260px;"></svg>
-                </div>
-
-                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 0.5rem; font-size: 0.7rem; color: #64748b;">
-                    <span>6-Month Avg: <strong style="color: #00205B;">{{ node_trend_recent_avg }}%</strong></span>
-                    <span style="font-weight: 600; color: #3f6e00;">SLA: &ge; {{ target_node_sla }}%</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 0.5rem; font-size: 0.72rem; color: #64748b;">
+                    <span>{{ guest_vm_kpis.vms_online_count }}/{{ guest_vm_kpis.total_vms_count }} Online</span>
+                    <a href="{% url 'server_health_list' %}?tab=vms" style="font-weight: 700; color: #00205B; text-decoration: none;">All {{ guest_vm_kpis.total_vms_count }} VMs &rarr;</a>
                 </div>
             </div>
 
