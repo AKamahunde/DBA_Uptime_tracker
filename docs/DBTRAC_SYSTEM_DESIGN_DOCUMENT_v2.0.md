@@ -376,6 +376,10 @@ The primary model for operational downtime records:
 
 ### 5.4 Maintenance Register (`MaintenanceRegister`)
 * **Planned Downtime Governance:** Captures approved RFC change windows (`change_id`).
+* **Standardized Change ID Auto-Generation:** Uses `generate_change_id(category, dt)` (matching `generate_incident_ticket()`) to produce collision-safe identifiers across manual logging, staging promotion, and incident reclassification:
+  * Database: `CHG-YYMMDD-HHMM` (e.g., `CHG-261203-1227`)
+  * Infrastructure: `CHG-INFRA-YYMMDD-HHMM` (e.g., `CHG-INFRA-261203-1227`)
+  * Appends `-01`, `-02`, etc. if another record already exists for the same minute; the maintenance form dynamically switches the `CHG-` / `CHG-INFRA-` prefix when `category` changes.
 * **SLA Isolation:** All records in `MaintenanceRegister` with `success=True` are strictly excluded from unplanned downtime calculations.
 * **Auto-Status Transitions:** Background evaluator transitions maintenance windows:
   * `Scheduled` $\rightarrow$ `In Progress` when $\text{start} \le \text{now} < \text{end}$.
@@ -414,8 +418,11 @@ Monitoring agents are decoupled from the DBTRAC core application. Telemetry gath
 1. **Push Telemetry (REST Clients):** Local cron scripts and database jobs connecting to Oracle, MySQL, and SQL Server execute lightweight diagnostic queries and POST JSON payloads to DBTRAC.
 2. **Pull Telemetry (Prometheus Scraper):** DBTRAC's ETL service queries the centralized Prometheus server over HTTP PromQL to ingest host hypervisor metrics.
 
-### 6.2 Prometheus Node Exporter Integration
-Prometheus scrapes Node Exporters across hypervisors on port 9100. DBTRAC ingests these metrics via `sync_prometheus_metrics()`:
+### 6.2 Prometheus Node Exporter & Proxmox Integration
+Prometheus scrapes Node Exporters across hypervisors on port 9100 as well as Proxmox (`pve_exporter`) and Ceph DR (`ceph-dr`) targets. DBTRAC ingests these metrics via `sync_all_nodes_from_prometheus()` (in `backend/etl/services/rest_client.py`) and the standalone `docs/deployment/prometheus_node_agent.py` push agent, both supporting **dynamic node discovery**:
+
+* **Dynamic `node_exporter` Discovery (`discover_node_exporter_nodes()`):** Queries `node_uname_info` and `node_memory_MemTotal_bytes` to automatically pick up any newly added `node_exporter` targets while preserving friendly metadata for known OLKVM hosts (`nmsinfra.nms.go.ug`, `nmsebs.nms.go.ug`) and deduplicating Proxmox hosts / `localhost`.
+* **Dynamic Proxmox Cluster & Storage Discovery (`discover_proxmox_nodes()`):** Queries `pve_up` and `pve_cpu_usage_ratio` across Prod (`10.10.17.34`) and DR (`192.168.81.51`) clusters to automatically detect newly added cluster nodes, guest VMs (`fetch_proxmox_vms_from_prometheus()`), and Ceph DR cluster health (`fetch_ceph_dr_from_prometheus()`). In `prometheus_node_agent.py`, Proxmox storage pools are also discovered dynamically via `pve_disk_size_bytes`.
 
 ```mermaid
 sequenceDiagram
@@ -490,9 +497,10 @@ If $\Delta t < 0.25\text{ hours}$ (15 minutes), DBTRAC prefixes the root cause d
 This alert classification provides DBAs with immediate visual context, preventing premature escalations for self-healing network blips.
 
 ### 7.3 Promotion & Reclassification Workflows
-1. **Promote to Incident:** Converts the staged record into a formal `IncidentRegister` record. The user selects the severity, confirms the root cause, and assigns the ticket. If unplanned, it immediately impacts the reporting month's SLA.
-2. **Promote to Maintenance:** If the alert coincided with an authorized RFC window, the record is promoted to `MaintenanceRegister`. This preserves operational history while excluding the downtime from SLA penalties.
-3. **Dismiss (False Positive):** If verified as a transient network flap, the record is removed from the active staging queue with user confirmation.
+1. **Promote to Incident:** Converts the staged record into a formal `IncidentRegister` record with a standardized `INC-YYMMDD-HHMM` (Database) or `INC-INFRA-YYMMDD-HHMM` (Infrastructure) ticket. The user selects the severity, confirms the root cause, and assigns the ticket. If unplanned, it immediately impacts the reporting month's SLA.
+2. **Promote to Maintenance:** If the alert coincided with an authorized RFC window, the record is promoted to `MaintenanceRegister` with a standardized `CHG-YYMMDD-HHMM` or `CHG-INFRA-YYMMDD-HHMM` Change ID. This preserves operational history while excluding the downtime from SLA penalties.
+3. **Reclassify Incident to Maintenance:** Transfers an existing incident into `MaintenanceRegister` with a newly generated `CHG-` / `CHG-INFRA-` Change ID while retaining the original incident ticket reference in the `activity` field.
+4. **Dismiss (False Positive):** If verified as a transient network flap, the record is removed from the active staging queue with user confirmation.
 
 ---
 
@@ -612,6 +620,7 @@ Let:
 
 ### 9.4 UI Standardization & Performance Controls
 * **Typography & Styling:** Minimalist, high-legibility enterprise aesthetic. Replaced cluttering rounded badges with crisp, professional typographic labels.
+* **Bento Shell Alignment:** Floating white Bento sidebar (`base.html`) aligned cleanly with the `.app-main` workspace header (`padding-top: 0.35rem`) and compact `.ws-switcher-row` / `.bento-header-bar` spacing (`dashboard.html`) for balanced above-the-fold card placement.
 * **Clean Forms:** Standardized forms with prominent red validation error alerts, inline field error highlighting, and smart fallbacks.
 
 ---
@@ -731,10 +740,13 @@ sudo pkill -HUP -f gunicorn
 ```
 
 ### 14.3 Prometheus Background Sync Execution
-Prometheus metrics sync can be triggered manually or via cron:
+Prometheus metrics sync (including dynamic node discovery and 24/7 scrape-gap outage detection) can be triggered manually or via cron:
 ```bash
 # Execute standalone Prometheus sync command
-python manage.py sync_prometheus
+python manage.py sync_prometheus_nodes
+
+# Or run the combined background cron runner (incidents, maintenance, and Prometheus sync)
+python run_cron.py
 ```
 
 ---
