@@ -3404,6 +3404,75 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
     }
 
 
+def _resolve_proxmox_hosted_vms(node_key, fallback_name='VM', fallback_systems='', end_lt_date=None):
+    """Return structured hosted VM workload items for a Proxmox hypervisor node."""
+    pkey = (node_key or '').lower()
+    if 'pvenode1' in pkey:
+        return [{'name': 'tomcatvm', 'label': 'tomcatvm (qemu/102)', 'role': 'Internal Web'}]
+    if 'pvenode2' in pkey:
+        return [
+            {'name': 'jumphostvm', 'label': 'jumphostvm (qemu/100)', 'role': 'Secure Access'},
+            {'name': 'monitoringvm', 'label': 'monitoringvm (qemu/101)', 'role': 'Prometheus & Ops'},
+        ]
+    if 'pvenode3' in pkey:
+        return [{'name': 'databasevm', 'label': 'databasevm (qemu/103)', 'role': 'MySQL / Pentana'}]
+    if 'nmspvedr01' in pkey:
+        return [
+            {'name': 'PBS', 'label': 'PBS (qemu/100)', 'role': 'Backup Server'},
+            {'name': 'ebstest', 'label': 'ebstest (qemu/101)', 'role': 'Oracle EBS DR'},
+            {'name': 'nickledbdr', 'label': 'nickledbdr (qemu/105)', 'role': 'MySQL DR'},
+            {'name': 'nickledbdrclone', 'label': 'nickledbdrclone (qemu/106)', 'role': 'MySQL Clone'},
+            {'name': 'nicklemysql', 'label': 'nicklemysql (qemu/107)', 'role': 'MySQL DR'},
+        ]
+
+    hq_role_map = {
+        'prometheusgrafana': 'Monitoring',
+        'nickledb': 'MySQL DB',
+        'nmsdatawarehouse': 'Data Warehouse',
+        'nickletest': 'MySQL Test',
+        'nickleappnew': 'Application',
+        'nickledbdrclone': 'MySQL Clone',
+        'nacmaster': 'Network Access',
+        'nacslave': 'Network Access',
+        'siemcollector': 'Security SIEM',
+        'orchestrator': 'Automation',
+        'insightidr-honeypot-collector': 'Security Honeypot',
+        'riskregister': 'Risk Management',
+        'vdesk1': 'Service Desk',
+        'dhcp-svr': 'DHCP Services',
+        'sandbox': 'Sandbox',
+        'nmsnext': 'App Server',
+        'proxysvr': 'Proxy Gateway',
+        'freepbx': 'Telephony',
+        'dc': 'Domain Controller',
+        'sage': 'Finance ERP',
+        'odkx': 'ODK-X Platform',
+        'pentanasvr': 'Pentana Audit',
+    }
+    qs = ServerHealth.objects.filter(node_name__iexact=node_key, entered_by='Prometheus')
+    if end_lt_date is not None:
+        qs = qs.filter(date__lt=end_lt_date)
+    qs = qs.order_by('-date', '-updated_at', '-id')
+
+    seen = set()
+    items = []
+    for vm_rec in qs:
+        srv = (vm_rec.server or '').strip()
+        s_low = srv.lower()
+        if not srv or s_low == pkey or s_low in seen:
+            continue
+        if (vm_rec.status or '') == 'Powered Off':
+            continue
+        seen.add(s_low)
+        role = hq_role_map.get(s_low, '')
+        if not role and '(' in (vm_rec.hosted_systems or ''):
+            role = vm_rec.hosted_systems.split('(', 1)[1].rstrip(')')
+        items.append({'name': srv, 'label': vm_rec.hosted_systems or srv, 'role': role})
+    if items:
+        return items
+    return [{'name': fallback_name, 'label': fallback_systems or fallback_name, 'role': ''}]
+
+
 def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=None, start_date=None, end_date=None, period_display=None):
     from django.db.models import Avg, Q
     import math
@@ -4044,26 +4113,12 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     # Map hosted VMs / Workloads for Proxmox physical nodes
     for p_node in proxmox_nodes:
-        pkey = (p_node.get('node_key') or '').lower()
-        if 'pvenode1' in pkey:
-            p_node['hosted_vms'] = [{'name': 'tomcatvm', 'label': 'tomcatvm (qemu/102)', 'role': 'Internal Web'}]
-        elif 'pvenode2' in pkey:
-            p_node['hosted_vms'] = [
-                {'name': 'jumphostvm', 'label': 'jumphostvm (qemu/100)', 'role': 'Secure Access'},
-                {'name': 'monitoringvm', 'label': 'monitoringvm (qemu/101)', 'role': 'Prometheus & Ops'}
-            ]
-        elif 'pvenode3' in pkey:
-            p_node['hosted_vms'] = [{'name': 'databasevm', 'label': 'databasevm (qemu/103)', 'role': 'MySQL / Pentana'}]
-        elif 'nmspvedr01' in pkey:
-            p_node['hosted_vms'] = [
-                {'name': 'PBS', 'label': 'PBS (qemu/100)', 'role': 'Backup Server'},
-                {'name': 'ebstest', 'label': 'ebstest (qemu/101)', 'role': 'Oracle EBS DR'},
-                {'name': 'nickledbdr', 'label': 'nickledbdr (qemu/105)', 'role': 'MySQL DR'},
-                {'name': 'nickledbdrclone', 'label': 'nickledbdrclone (qemu/106)', 'role': 'MySQL Clone'},
-                {'name': 'nicklemysql', 'label': 'nicklemysql (qemu/107)', 'role': 'MySQL DR'},
-            ]
-        else:
-            p_node['hosted_vms'] = [{'name': p_node.get('display_name', 'VM'), 'label': p_node.get('hosted_systems', ''), 'role': ''}]
+        p_node['hosted_vms'] = _resolve_proxmox_hosted_vms(
+            p_node.get('node_key') or p_node.get('display_name'),
+            fallback_name=p_node.get('display_name', 'VM'),
+            fallback_systems=p_node.get('hosted_systems', ''),
+            end_lt_date=next_month,
+        )
 
     consolidated_node_overview = []
     if olkvm_workloads:
@@ -5507,17 +5562,11 @@ def server_health_list(request):
                     if selected_node.startswith('pvenode') and selected_node.lower() not in pserver:
                         continue
 
-                    if 'pvenode1' in pserver:
-                        p_vms = [{'name': 'tomcatvm', 'label': 'tomcatvm (qemu/102)', 'role': 'Internal Web'}]
-                    elif 'pvenode2' in pserver:
-                        p_vms = [
-                            {'name': 'jumphostvm', 'label': 'jumphostvm (qemu/100)', 'role': 'Secure Access'},
-                            {'name': 'monitoringvm', 'label': 'monitoringvm (qemu/101)', 'role': 'Prometheus & Ops'}
-                        ]
-                    elif 'pvenode3' in pserver:
-                        p_vms = [{'name': 'databasevm', 'label': 'databasevm (qemu/103)', 'role': 'MySQL / Pentana'}]
-                    else:
-                        p_vms = [{'name': p_rec.server, 'label': p_rec.clean_hosted_systems, 'role': ''}]
+                    p_vms = _resolve_proxmox_hosted_vms(
+                        p_rec.server,
+                        fallback_name=p_rec.server,
+                        fallback_systems=p_rec.clean_hosted_systems,
+                    )
 
                     consolidated_nodes.append({
                         'pk': p_rec.pk,
