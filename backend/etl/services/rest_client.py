@@ -797,18 +797,23 @@ def sync_all_nodes_from_prometheus(prometheus_url=None, base_url=None, target_da
 
     all_payloads = []
 
-    # 1. Fetch OLKVM Nodes (nmsinfra.nms.go.ug, nmsebs.nms.go.ug)
-    for node_cfg in OLKVM_NODES:
+    # 1. Discover Proxmox Nodes (Prod + DR) first so node_exporter discovery can deduplicate
+    prod_pve_nodes = discover_proxmox_nodes(prometheus_url=effective_url, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False)
+    dr_pve_nodes = discover_proxmox_nodes(prometheus_url=effective_url, pve_instance=DR_PROXMOX_INSTANCE, is_dr=True)
+    pve_server_names = [cfg['pve_node'] for cfg in (prod_pve_nodes + dr_pve_nodes)]
+
+    # 2. Fetch OLKVM & any newly added node_exporter Nodes
+    for node_cfg in discover_node_exporter_nodes(prometheus_url=effective_url, exclude_servers=pve_server_names):
         data = fetch_olkvm_node_from_prometheus(node_cfg, prometheus_url=effective_url)
         if data:
             all_payloads.append(data)
         else:
             errors.append(
-                f"OLKVM node {node_cfg['server']} ({node_cfg['instance']}): No metrics returned from Prometheus."
+                f"Node {node_cfg['server']} ({node_cfg['instance']}): No metrics returned from Prometheus."
             )
 
-    # 2. Fetch Proxmox Nodes (pvenode1, pvenode2, pvenode3)
-    for node_cfg in PROXMOX_NODES:
+    # 3. Fetch Prod Proxmox Nodes
+    for node_cfg in prod_pve_nodes:
         data = fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=effective_url)
         if data:
             all_payloads.append(data)
@@ -817,11 +822,11 @@ def sync_all_nodes_from_prometheus(prometheus_url=None, base_url=None, target_da
                 f"Proxmox node {node_cfg['server']}: No pve_exporter metrics returned from Prometheus."
             )
 
-    # 3. Fetch Prod Proxmox Guest VMs (instance="10.10.17.34")
+    # 4. Fetch Prod Proxmox Guest VMs (instance="10.10.17.34")
     all_payloads.extend(fetch_proxmox_vms_from_prometheus(prometheus_url=effective_url, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False))
 
-    # 4. Fetch DR Proxmox Node (nmspvedr01) & DR Guest VMs (instance="192.168.81.51")
-    for node_cfg in PROXMOX_DR_NODES:
+    # 5. Fetch DR Proxmox Nodes & DR Guest VMs (instance="192.168.81.51")
+    for node_cfg in dr_pve_nodes:
         data = fetch_proxmox_node_from_prometheus(node_cfg, prometheus_url=effective_url)
         if data:
             all_payloads.append(data)
@@ -869,6 +874,76 @@ def sync_all_nodes_from_prometheus(prometheus_url=None, base_url=None, target_da
         logger.warning(f"Error during Prometheus outage scan: {exc}")
 
     return synced, errors
+
+
+def _infer_node_database(text):
+    low = (text or '').lower()
+    if any(k in low for k in ('oracle', 'nmsinfra', 'nmsebs', 'ebs', 'olkvm')):
+        return 'Oracle'
+    if any(k in low for k in ('postgres', 'pg', 'ccis', 'odk')):
+        return 'PostgreSQL'
+    if any(k in low for k in ('mssql', 'sqlserver', 'pentana', 'mkinsight')):
+        return 'MS SQL Server'
+    return 'MySQL'
+
+
+def discover_proxmox_nodes(prometheus_url=None, pve_instance=PROD_PROXMOX_INSTANCE, is_dr=False):
+    """
+    Dynamically discover all Proxmox cluster nodes for a given pve_exporter instance,
+    preserving friendly metadata for known nodes (PROXMOX_NODES / PROXMOX_DR_NODES).
+    """
+    base_list = PROXMOX_DR_NODES if is_dr else PROXMOX_NODES
+    known_by_pnode = {cfg['pve_node']: dict(cfg) for cfg in base_list}
+    discovered = dict(known_by_pnode)
+
+    for metric_name in ('pve_up', 'pve_cpu_usage_ratio'):
+        for item in query_prometheus(f'{metric_name}{{job="proxmox",instance="{pve_instance}"}}', prometheus_url=prometheus_url):
+            nid = item.get('metric', {}).get('id', '')
+            if not nid.startswith('node/'):
+                continue
+            pnode = nid.split('/', 1)[1]
+            if pnode in discovered:
+                continue
+            discovered[pnode] = {
+                'node_name': 'Proxmox DR' if is_dr else 'Proxmox',
+                'server': pnode,
+                'pve_node': pnode,
+                'instance': pve_instance,
+                'hosted_systems': f'Proxmox {"DR " if is_dr else ""}Cluster Node ({pnode})',
+                'database': 'MySQL',
+                'is_dr': is_dr,
+            }
+    return list(discovered.values())
+
+
+def discover_node_exporter_nodes(prometheus_url=None, exclude_servers=None):
+    """
+    Dynamically discover all node_exporter targets from Prometheus, preserving
+    friendly metadata for known OLKVM_NODES and skipping Proxmox hosts/localhost.
+    """
+    exclude_low = {s.lower().split('.')[0] for s in (exclude_servers or []) if s}
+    discovered = {cfg['instance']: dict(cfg) for cfg in OLKVM_NODES}
+
+    for promql in ('node_uname_info', 'node_memory_MemTotal_bytes'):
+        for item in query_prometheus(promql, prometheus_url=prometheus_url):
+            m = item.get('metric', {})
+            inst = m.get('instance', '')
+            if not inst or inst in discovered or inst.startswith('localhost:'):
+                continue
+            nodename = m.get('nodename', '') or inst.split(':')[0]
+            if nodename.lower().split('.')[0] in exclude_low:
+                continue
+            job = m.get('job', 'node')
+            is_olkvm = any(k in f'{nodename} {job}'.lower() for k in ('olkvm', 'kvm', 'oracle', 'nmsinfra', 'nmsebs'))
+            discovered[inst] = {
+                'node_name': 'OLKVM' if is_olkvm else 'Proxmox',
+                'server': nodename,
+                'instance': inst,
+                'nodename': nodename,
+                'hosted_systems': f'{nodename} ({job})',
+                'database': _infer_node_database(f'{nodename} {job}'),
+            }
+    return list(discovered.values())
 
 
 def consolidate_olkvm_incidents():
