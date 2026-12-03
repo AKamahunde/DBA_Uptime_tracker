@@ -145,14 +145,33 @@
     .bento-row-3 {
         display: grid;
         grid-template-columns: repeat(12, minmax(0, 1fr));
-        gap: 1rem;
-        margin-bottom: 1rem;
+        gap: 1.25rem;
+        margin-bottom: 1.25rem;
     }
-    .bento-col-3 { grid-column: span 3; display: flex; flex-direction: column; gap: 1rem; }
-    .bento-col-4 { grid-column: span 4; display: flex; flex-direction: column; gap: 1rem; }
-    .bento-col-5 { grid-column: span 5; display: flex; flex-direction: column; justify-content: space-between; }
-    .bento-col-6 { grid-column: span 6; display: flex; flex-direction: column; justify-content: space-between; }
-    .bento-col-7 { grid-column: span 7; display: flex; flex-direction: column; justify-content: space-between; }
+    .bento-col-3 { grid-column: span 3; display: flex; flex-direction: column; gap: 1.25rem; }
+    .bento-col-4 { grid-column: span 4; display: flex; flex-direction: column; gap: 1.25rem; }
+    .bento-col-5 { grid-column: span 5; display: flex; flex-direction: column; justify-content: space-between; gap: 1.25rem; }
+    .bento-col-6 { grid-column: span 6; display: flex; flex-direction: column; justify-content: space-between; gap: 1.25rem; }
+    .bento-col-7 { grid-column: span 7; display: flex; flex-direction: column; justify-content: space-between; gap: 1.25rem; }
+
+    .alert-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        flex-wrap: wrap;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-left: 4px solid #f59e0b;
+        border-radius: 12px;
+        padding: 0.65rem 1rem;
+        margin-bottom: 1.25rem;
+    }
+    .alert-strip.danger {
+        background: #fef2f2;
+        border-color: #fecaca;
+        border-left-color: #dc2626;
+    }
 
     .mini-kpi-grid {
         display: grid;
@@ -310,24 +329,23 @@
 </style>
 
 {% if can_view_db_dashboard or can_view_infra_dashboard %}
-{% if can_view_db_dashboard and can_view_infra_dashboard %}
-<div class="ws-switcher-row">
-    <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces" style="background: #ffffff; border-color: #e2e8f0; padding: 0.28rem; box-shadow: 0 2px 10px rgba(0, 32, 91, 0.04);">
-        <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}" style="padding: 0.4rem 1.15rem;">
-            Databases
-        </button>
-        <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}" style="padding: 0.4rem 1.15rem;">
-            Node Infrastructure
-        </button>
-    </div>
-</div>
-{% endif %}
-
-<!-- CANVAS-CLEAN HEADER ROW (Greeting Left + Compact Filter & Export Pills Right) -->
+<!-- CANVAS-CLEAN HEADER ROW (Greeting + Inline Switcher Left, Compact Filter & Export Pills Right) -->
 <div class="bento-header-bar" style="margin-bottom: 1.15rem;">
-    <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
-        Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
-    </h2>
+    <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <h2 style="margin: 0; font-size: 1.45rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
+            Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
+        </h2>
+        {% if can_view_db_dashboard and can_view_infra_dashboard %}
+        <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces" style="background: #ffffff; border-color: #e2e8f0; padding: 0.22rem; box-shadow: 0 2px 8px rgba(0, 32, 91, 0.04);">
+            <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}" style="padding: 0.32rem 0.95rem;">
+                Databases
+            </button>
+            <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}" style="padding: 0.32rem 0.95rem;">
+                Node Infrastructure
+            </button>
+        </div>
+        {% endif %}
+    </div>
 
     <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
         {% if can_view_db_dashboard %}
@@ -442,12 +460,32 @@
 {% if can_view_db_dashboard %}
 <section id="workspaceDatabases" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}">
 
+    {% if attention_items %}
+    <!-- Slim Database Alert Strip (shown only when alerts are active) -->
+    <div class="alert-strip">
+        <div style="display: flex; align-items: center; gap: 0.65rem; flex: 1; min-width: 240px;">
+            <span class="status-pill pill-amber">{{ attention_items|length }} DB Alert(s)</span>
+            <div style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem; color: #78350f;">
+                {% for item in attention_items %}
+                    <div>{{ item.message|safe }}</div>
+                {% endfor %}
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.35rem;">
+            <a href="?database_select=Oracle&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('Oracle');" class="engine-pulse-link" style="background: #00205B;" title="Scope Oracle">ORA</a>
+            <a href="?database_select=MySQL&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('MySQL');" class="engine-pulse-link" style="background: #70B300;" title="Scope MySQL">MY</a>
+            <a href="?database_select=PostgreSQL&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('PostgreSQL');" class="engine-pulse-link" style="background: #1d4ed8;" title="Scope PostgreSQL">PG</a>
+            <a href="?database_select=MS SQL Server&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('MS SQL Server');" class="engine-pulse-link" style="background: #F2A900; color: #00205B;" title="Scope MS SQL Server">MS</a>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- ========================================================== -->
-    <!-- DATABASE BENTO ROW 1 (Hero + Bar Chart + Sparkline)  -->
+    <!-- DATABASE BENTO ROW 1 (2-Column: Hero + 6-Month Trend)      -->
     <!-- ========================================================== -->
     <div class="bento-row-3">
-        <!-- Col 1 (3/12): Hero Availability Card + Backup / Outage KPIs -->
-        <div class="bento-col-3">
+        <!-- Col 1 (5/12): Hero Availability Card + Backup / Outage KPIs -->
+        <div class="bento-col-5">
             <div class="hero-navy-card" style="flex: 1;">
                 <div class="hero-decor-circle"></div>
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
@@ -487,8 +525,8 @@
             </div>
         </div>
 
-        <!-- Col 2 (5/12): 6-Month Reliability Striped Bar Chart -->
-        <div class="bento-card bento-col-5">
+        <!-- Col 2 (7/12): 6-Month Reliability Striped Bar Chart -->
+        <div class="bento-card bento-col-7">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.65rem; flex-wrap: wrap;">
                 <div>
                     <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">6-Month Database Reliability</h3>
@@ -508,88 +546,6 @@
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 0.65rem; font-size: 0.72rem; color: #64748b;">
                 <span>6-Month Avg: <strong style="color: #00205B;">{{ trend_recent_avg }}%</strong></span>
                 <span style="font-weight: 600; color: #3f6e00;">Target SLA: &ge; {{ target_sla_val }}%</span>
-            </div>
-        </div>
-
-        <!-- Col 3 (4/12): Active DB Connections Sparkline + DB Attention Alerts -->
-        <div class="bento-col-4">
-            <div class="bento-card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
-                    <div>
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Active DB Connections</div>
-                        <div class="tabular-nums" style="font-size: 1.75rem; font-weight: 700; color: #00205B; margin-top: 0.15rem;">
-                            {{ db_conn_sparkline.connections }}<span style="font-size: 0.95rem; font-weight: 600; color: #94a3b8;"> / {{ db_conn_sparkline.max_connections }}</span>
-                        </div>
-                    </div>
-                    <span class="status-pill pill-green tabular-nums">{{ db_conn_sparkline.util_pct }}% Pool</span>
-                </div>
-
-                <div style="margin: 0.35rem 0;">
-                    {% if db_conn_sparkline.mode_caption %}
-                        <div style="font-size: 0.68rem; color: #64748b; margin-bottom: 0.25rem;">{{ db_conn_sparkline.mode_caption }}</div>
-                    {% endif %}
-                    <svg viewBox="0 0 320 92" style="width: 100%; height: auto; display: block;">
-                        {% if db_conn_sparkline.bars %}
-                        <line x1="8" y1="76" x2="312" y2="76" stroke="#e2e8f0" stroke-width="1" />
-                        {% for b in db_conn_sparkline.bars %}
-                        <text x="{{ b.cx }}" y="{{ b.value_y }}" text-anchor="middle" font-size="9.5" font-weight="700" fill="{% if b.val_disp == 0 %}#94a3b8{% else %}#00205B{% endif %}">{{ b.val_disp }}</text>
-                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_categorical and not b.is_last %}fill-opacity="0.45"{% endif %}>
-                            <title>{{ b.title }}</title>
-                        </rect>
-                        <text x="{{ b.cx }}" y="{{ b.label_y }}" text-anchor="middle" font-size="9" font-weight="600" fill="#64748b">{{ b.short_label }}</text>
-                        {% endfor %}
-                        {% else %}
-                        <line x1="10" y1="65" x2="310" y2="65" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
-                        {% endif %}
-                    </svg>
-                    {% if db_conn_sparkline.bars and selected_db == 'All Databases' %}
-                    <div style="display: flex; flex-wrap: wrap; gap: 0.45rem 0.85rem; padding-top: 0.45rem; border-top: 1px solid #f1f5f9; margin-top: 0.3rem; font-size: 0.68rem; color: #475569;">
-                        {% for b in db_conn_sparkline.bars %}
-                        <span style="display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600;">
-                            <span style="width: 8px; height: 8px; border-radius: 2px; background: {{ b.legend_color }}; flex-shrink: 0;"></span>
-                            <span>{{ b.legend_name }}</span>
-                        </span>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Strictly Database Attention Alerts -->
-            <div class="bento-card" style="padding: 1rem 1.2rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
-                    <div>
-                        <div style="font-size: 0.82rem; font-weight: 700; color: #00205B;">Database Alerts</div>
-                        <div style="font-size: 0.7rem; color: #64748b;">Click a badge to filter engine</div>
-                    </div>
-                    <span class="status-pill {% if attention_items %}pill-amber{% else %}pill-green{% endif %}">
-                        {% if attention_items %}{{ attention_items|length }} Item(s){% else %}Healthy{% endif %}
-                    </span>
-                </div>
-
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: {% if attention_items %}0.65rem{% else %}0{% endif %};">
-                    <div style="display: flex; align-items: center;">
-                        <a href="?database_select=Oracle&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('Oracle');" class="engine-pulse-link" style="background: #00205B;" title="Scope Oracle">ORA</a>
-                        <a href="?database_select=MySQL&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('MySQL');" class="engine-pulse-link" style="background: #70B300;" title="Scope MySQL">MY</a>
-                        <a href="?database_select=PostgreSQL&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('PostgreSQL');" class="engine-pulse-link" style="background: #1d4ed8;" title="Scope PostgreSQL">PG</a>
-                        <a href="?database_select=MS SQL Server&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('MS SQL Server');" class="engine-pulse-link" style="background: #F2A900; color: #00205B;" title="Scope MS SQL Server">MS</a>
-                    </div>
-                    <div style="text-align: right; font-size: 0.72rem;">
-                        {% if attention_items %}
-                            <strong style="color: #925800;">Action Required</strong>
-                        {% else %}
-                            <strong style="color: #3f6e00;">{% if selected_db == 'All Databases' %}All 4 Engines Normal{% else %}{{ selected_db }} Normal{% endif %}</strong>
-                        {% endif %}
-                    </div>
-                </div>
-
-                {% if attention_items %}
-                <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 115px; overflow-y: auto;">
-                    {% for item in attention_items %}
-                        <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}">{{ item.message|safe }}</div>
-                    {% endfor %}
-                </div>
-                {% endif %}
             </div>
         </div>
     </div>
@@ -955,10 +911,24 @@
 {% if can_view_infra_dashboard %}
 <section id="workspaceInfrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}">
 
-    <!-- INFRA BENTO ROW 1: Hero Node Card + Node Bar Chart + VM Sparkline & Alerts -->
+    {% if node_attention_items %}
+    <!-- Slim Infrastructure Alert Strip (shown only when alerts are active) -->
+    <div class="alert-strip danger">
+        <div style="display: flex; align-items: center; gap: 0.65rem; flex: 1; min-width: 240px;">
+            <span class="status-pill pill-red">{{ node_attention_items|length }} Node Alert(s)</span>
+            <div style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem; color: #7f1d1d;">
+                {% for item in node_attention_items %}
+                    <div>{{ item.message|safe }}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- INFRA BENTO ROW 1 (2-Column: Hero Node Card + Hypervisor Trend) -->
     <div class="bento-row-3">
-        <!-- Col 1 (3/12): Node Uptime Hero + Compute/Storage Mini Cards -->
-        <div class="bento-col-3">
+        <!-- Col 1 (5/12): Node Uptime Hero + Compute/Storage Mini Cards -->
+        <div class="bento-col-5">
             <div class="hero-navy-card" style="flex: 1;">
                 <div class="hero-decor-circle"></div>
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
@@ -994,8 +964,8 @@
             </div>
         </div>
 
-        <!-- Col 2 (5/12): Hypervisor 6-Month Uptime & Load Bar Chart -->
-        <div class="bento-card bento-col-5">
+        <!-- Col 2 (7/12): Hypervisor 6-Month Uptime & Load Bar Chart -->
+        <div class="bento-card bento-col-7">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.65rem; flex-wrap: wrap;">
                 <div>
                     <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor Uptime &amp; Load Trend</h3>
@@ -1015,69 +985,6 @@
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 0.65rem; font-size: 0.72rem; color: #64748b;">
                 <span>6-Month Avg: <strong style="color: #00205B;">{{ node_trend_recent_avg }}%</strong></span>
                 <span style="font-weight: 600; color: #3f6e00;">Target SLA: &ge; {{ target_node_sla }}%</span>
-            </div>
-        </div>
-
-        <!-- Col 3 (4/12): Guest Virtual Machines Sparkline + Node Alerts -->
-        <div class="bento-col-4">
-            <div class="bento-card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
-                    <div>
-                        <div style="font-size: 0.7rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">Guest Virtual Machines</div>
-                        <div style="font-size: 0.96rem; font-weight: 600; color: #00205B; margin-top: 0.3rem; line-height: 1.35;">{{ guest_vm_kpis.vms_healthy_display }}</div>
-                    </div>
-                    <span class="status-pill pill-navy tabular-nums">RAM {{ guest_vm_kpis.fleet_avg_mem }}</span>
-                </div>
-
-                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.35rem;">
-                    <span class="status-pill pill-slate">CPU {{ guest_vm_kpis.fleet_avg_cpu }}</span>
-                    <span class="status-pill pill-slate">Disk {{ guest_vm_kpis.fleet_avg_disk }}</span>
-                </div>
-
-                <div style="margin: 0.25rem 0;">
-                    <div style="font-size: 0.68rem; color: #64748b; margin-bottom: 0.2rem;">Top active VMs by RAM %</div>
-                    <svg viewBox="0 0 320 92" style="width: 100%; height: auto; display: block;">
-                        {% if vm_fleet_sparkline.bars %}
-                        <line x1="8" y1="76" x2="312" y2="76" stroke="#e2e8f0" stroke-width="1" />
-                        {% for b in vm_fleet_sparkline.bars %}
-                        <text x="{{ b.cx }}" y="{{ b.value_y }}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#00205B">{{ b.val_disp }}%</text>
-                        <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ b.rx }}" fill="{{ b.color }}" {% if not b.is_last and b.color == '#5A7B9C' %}fill-opacity="0.55"{% endif %}>
-                            <title>{{ b.title }}</title>
-                        </rect>
-                        <text x="{{ b.cx }}" y="{{ b.label_y }}" text-anchor="middle" font-size="8.2" font-weight="600" fill="#64748b">{{ b.short_label }}</text>
-                        {% endfor %}
-                        {% else %}
-                        <line x1="10" y1="65" x2="310" y2="65" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
-                        {% endif %}
-                    </svg>
-                    {% if vm_fleet_sparkline.bars %}
-                    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.28rem 0.65rem; padding-top: 0.45rem; border-top: 1px solid #f1f5f9; margin-top: 0.3rem; font-size: 0.67rem; color: #475569;">
-                        {% for b in vm_fleet_sparkline.bars %}
-                        <span style="display: inline-flex; align-items: center; gap: 0.3rem; min-width: 0;" title="{{ b.title }}">
-                            <span style="width: 8px; height: 8px; border-radius: 2px; background: {{ b.legend_color }}; flex-shrink: 0;"></span>
-                            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600;">{{ b.legend_name }}</span>
-                        </span>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Strictly Infrastructure Alerts -->
-            <div class="bento-card" style="padding: 1rem 1.2rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-                    <div style="font-size: 0.82rem; font-weight: 700; color: #00205B;">Node &amp; Cluster Alerts</div>
-                    <span class="status-pill {% if node_attention_items %}pill-red{% else %}pill-green{% endif %}">
-                        {% if node_attention_items %}{{ node_attention_items|length }} Active{% else %}Normal{% endif %}
-                    </span>
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 150px; overflow-y: auto;">
-                    {% for item in node_attention_items %}
-                        <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}">{{ item.message|safe }}</div>
-                    {% empty %}
-                        <div class="status-pill pill-green" style="justify-content: flex-start; padding: 0.5rem 0.75rem;">&#10003; All hypervisors &amp; Ceph clusters healthy</div>
-                    {% endfor %}
-                </div>
             </div>
         </div>
     </div>
