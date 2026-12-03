@@ -276,7 +276,7 @@
         <div>
             <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
                 <h2 style="margin: 0; font-size: 1.38rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
-                    Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user.first_name|default:user.username }}</span>
+                    Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
                 </h2>
 
                 {% if can_view_db_dashboard and can_view_infra_dashboard %}

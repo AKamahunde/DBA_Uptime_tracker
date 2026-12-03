@@ -828,11 +828,11 @@
                 {% endif %}
 
                 <div class="sb-user-card">
-                    <div class="sb-avatar" onclick="if (document.getElementById('appSidebar').classList.contains('collapsed')) toggleSidebarCollapse();" title="{{ user.username }}" style="cursor: pointer;">
-                        {{ user.username|slice:":2"|upper }}
+                    <div class="sb-avatar" onclick="if (document.getElementById('appSidebar').classList.contains('collapsed')) toggleSidebarCollapse();" title="{{ user_display_name|default:user.username }}" style="cursor: pointer;">
+                        {{ user_initials|default:user.username|slice:":2"|upper }}
                     </div>
                     <div class="sb-user-meta">
-                        <div class="sb-username">{{ user.username }}</div>
+                        <div class="sb-username">{{ user_display_name|default:user.username }}</div>
                         <div class="sb-user-links">
                             <a href="{% url 'password_change_required' %}">Password</a>
                             <span style="color: #cbd5e1;">&bull;</span>
