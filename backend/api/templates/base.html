@@ -129,6 +129,37 @@
         .sidebar.collapsed {
             width: 74px;
             padding: 0.9rem 0.65rem;
+            overflow: visible;
+            z-index: 50;
+        }
+        .sidebar.collapsed .sb-link[data-label]:hover::after {
+            content: attr(data-label);
+            position: absolute;
+            left: calc(100% + 12px);
+            top: 50%;
+            transform: translateY(-50%);
+            background: #00205B;
+            color: #ffffff;
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 0.36rem 0.72rem;
+            border-radius: 9px;
+            white-space: nowrap;
+            box-shadow: 0 6px 18px rgba(0, 32, 91, 0.22);
+            pointer-events: none;
+            z-index: 950;
+        }
+        .sidebar.collapsed .sb-link[data-label]:hover::before {
+            content: '';
+            position: absolute;
+            left: calc(100% + 2px);
+            top: 50%;
+            transform: translateY(-50%);
+            border-width: 5px;
+            border-style: solid;
+            border-color: transparent #00205B transparent transparent;
+            pointer-events: none;
+            z-index: 950;
         }
         .sidebar.collapsed .sb-hide,
         .sidebar.collapsed .sb-section-title,
@@ -890,9 +921,19 @@
                 syncSidebarToggleLabel(sb);
             }
 
-            // Highlight active sidebar link based on current URL
+            // Populate collapsed-rail hover tooltip labels & highlight active sidebar link
             const currentPath = window.location.pathname;
             document.querySelectorAll('.sidebar-nav a').forEach(function(link) {
+                const labelEl = link.querySelector('.sb-hide');
+                if (labelEl) {
+                    const labelText = labelEl.textContent.trim();
+                    if (labelText) {
+                        link.setAttribute('data-label', labelText);
+                        if (!link.getAttribute('title')) {
+                            link.setAttribute('title', labelText);
+                        }
+                    }
+                }
                 const linkPath = new URL(link.href, window.location.origin).pathname;
                 if (linkPath !== '/' && currentPath.startsWith(linkPath)) {
                     if (linkPath === '/incidents/' && currentPath.startsWith('/incidents/staging/')) {
