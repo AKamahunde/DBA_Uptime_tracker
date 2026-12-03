@@ -195,6 +195,18 @@ A core tenet of DBTRAC v2.0 is the **strict architectural isolation** between Da
 
 ## 3. Deployment Architecture
 
+```mermaid
+flowchart LR
+    CLIENTS["Web Browsers\n(DBA / SysAdmin / Executive)"] -->|"HTTP :80 / :90"| NGINX["Nginx Reverse Proxy\n(192.168.35.49)"]
+    AGENTS["SQL & Node Scripts"] -->|"HTTPS POST + X-API-KEY"| NGINX
+    NGINX -->|"kernel sendfile"| STATIC["Static Assets\n(/staticfiles/)"]
+    NGINX -->|"proxy_pass :8080"| GUNICORN["Gunicorn WSGI Pool\n(4 workers x 2 threads)"]
+    GUNICORN --> DJANGO["Django MVT + RBAC\n(uptime_tracker.service)"]
+    DJANGO -->|"InnoDB Pool (CONN_MAX_AGE=60)"| MYSQL[("MySQL 8.x Enterprise DB\n(192.168.35.38:3306)")]
+    CRON["Cron / ETL Commands\n(sync_prometheus & maintenance)"] -->|"PromQL HTTP :9090"| PROM["Prometheus Server\n(grafana.nms.go.ug:9090)"]
+    CRON -->|"ORM Upsert"| MYSQL
+```
+
 ### 3.1 Web Server Layer (Nginx)
 Nginx functions as the perimeter reverse proxy and edge router:
 * **Ports Monitored:** Port 80 (Standard HTTP) and Port 90 (Corporate Internal Network Proxy).
@@ -415,8 +427,33 @@ The primary model for operational downtime records:
 
 ### 6.1 Agent Topology
 Monitoring agents are decoupled from the DBTRAC core application. Telemetry gathering occurs via two primary pipelines:
-1. **Push Telemetry (REST Clients):** Local cron scripts and database jobs connecting to Oracle, MySQL, and SQL Server execute lightweight diagnostic queries and POST JSON payloads to DBTRAC.
-2. **Pull Telemetry (Prometheus Scraper):** DBTRAC's ETL service queries the centralized Prometheus server over HTTP PromQL to ingest host hypervisor metrics.
+1. **Push Telemetry (REST Clients):** Local cron scripts and database jobs connecting to Oracle, MySQL, MS SQL Server, and PostgreSQL execute lightweight diagnostic queries and POST JSON payloads to DBTRAC.
+2. **Pull Telemetry (Prometheus Scraper):** DBTRAC's ETL service queries the centralized Prometheus server over HTTP PromQL to ingest host hypervisor, Guest VM, and Ceph DR metrics.
+
+```mermaid
+flowchart LR
+    subgraph DB_AGENTS["Database Host Agents (Script)"]
+        ORA["Oracle DB Scripts\n(nmsinfra / nmsebs)"]
+        MY["MySQL / Replica Scripts\n(nickledbnew -> nickledbdr)"]
+        MS["MS SQL Server Scripts\n(Pentana / MKInsight)"]
+        PG["PostgreSQL Container Scripts\n(ccisprod_db / ccis-vm)"]
+    end
+
+    subgraph INFRA_EXPORTERS["Infrastructure Telemetry"]
+        OLKVM["OLKVM Hosts\n(:9100 node_exporter)"]
+        PVE["Proxmox Prod Cluster\n(pvenode1..3 + pve_exporter)"]
+        DR["Proxmox DR & Ceph DR\n(nmspvedr01 + ceph-dr)"]
+    end
+
+    subgraph INGEST_GW["Validated Ingestion & Sync"]
+        API["REST API Gateway\n(/api/*/ingest/ + X-API-KEY)"]
+        SYNC["Prometheus Bridge\n(sync_prometheus & Node Agent)"]
+    end
+
+    ORA & MY & MS & PG -->|"JSON Telemetry"| API
+    OLKVM & PVE & DR -->|"PromQL Scrape"| SYNC
+    API & SYNC --> STORE[("ServerHealth, BackupRecovery,\nReplicationMonitor, CapacityPlanning,\nIncidentStaging")]
+```
 
 ### 6.2 Prometheus Node Exporter & Proxmox Integration
 Prometheus scrapes Node Exporters across hypervisors on port 9100 as well as Proxmox (`pve_exporter`) and Ceph DR (`ceph-dr`) targets. DBTRAC ingests these metrics via `sync_all_nodes_from_prometheus()` (in `backend/etl/services/rest_client.py`) and the standalone `docs/deployment/prometheus_node_agent.py` push agent, both supporting **dynamic node discovery**:
@@ -501,6 +538,27 @@ This alert classification provides DBAs with immediate visual context, preventin
 2. **Promote to Maintenance:** If the alert coincided with an authorized RFC window, the record is promoted to `MaintenanceRegister` with a standardized `CHG-YYMMDD-HHMM` or `CHG-INFRA-YYMMDD-HHMM` Change ID. This preserves operational history while excluding the downtime from SLA penalties.
 3. **Reclassify Incident to Maintenance:** Transfers an existing incident into `MaintenanceRegister` with a newly generated `CHG-` / `CHG-INFRA-` Change ID while retaining the original incident ticket reference in the `activity` field.
 4. **Dismiss (False Positive):** If verified as a transient network flap, the record is removed from the active staging queue with user confirmation.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Staged : "Automated alert ingested"
+    Staged --> Open : "Promote to Incident (INC-)"
+    Staged --> Scheduled : "Promote to Maintenance (CHG-)"
+    Staged --> [*] : "Dismiss false positive"
+
+    state "Incident Lifecycle (IncidentRegister)" as INC_STATE {
+        Open --> InProgress : "Engineer assigned / investigating"
+        InProgress --> Resolved : "Service restored + RCA logged"
+        Resolved --> Closed : "Auto-close (>24h) or manual close"
+        Open --> Scheduled : "Reclassify as Planned Maintenance"
+    }
+
+    state "Maintenance Window (MaintenanceRegister)" as MAINT_STATE {
+        Scheduled --> ActiveWindow : "start <= now < end"
+        ActiveWindow --> Completed : "now >= end (success=True)"
+        ActiveWindow --> Failed : "Change rollback / failure"
+    }
+```
 
 ---
 
@@ -650,9 +708,35 @@ To safeguard data integrity while accommodating human error during manual incide
 * **Password Validation:** Enforces `CorporationPasswordValidator` requiring minimum 8 characters, uppercase, lowercase, numeric, and special character complexity.
 * **First-Login Enforcement:** `PasswordChangeRequiredMiddleware` intercepts authenticated users flagged with `must_change_password=True`, redirecting them to change credentials before accessing operational registers.
 
+```mermaid
+flowchart TD
+    REQ["Authenticated User Request"] --> PWD_MW{"must_change_password\nflag set?"}
+    PWD_MW -- "Yes" --> FORCE_PWD["Redirect to Password Change View"]
+    PWD_MW -- "No" --> ROLE_GATE{"Role / Permission Scope"}
+
+    ROLE_GATE -- "DBA Permissions" --> DB_SCOPE["Database Scope\n(Oracle, MySQL, MS SQL, PostgreSQL)"]
+    ROLE_GATE -- "SysAdmin Permissions" --> INFRA_SCOPE["Infrastructure Scope\n(OLKVM, Proxmox, Ceph DR, VMs)"]
+    ROLE_GATE -- "Executive / Auditor" --> READ_ONLY["Read-Only Dashboards & Exports"]
+    ROLE_GATE -- "Admin / Superuser" --> FULL_ACCESS["Full Cross-Domain + Override Control"]
+
+    DB_SCOPE & INFRA_SCOPE --> MUTATE{"Edit / Delete\nExisting Incident?"}
+    MUTATE -- "Creator within 300s (5m)" --> ALLOW_SELF["Allow Self-Correction"]
+    MUTATE -- "After 300s Expiry" --> DENY_USER["Block Standard User (HTTP 403)"]
+    FULL_ACCESS -->|"Post-Window Override"| AUDIT_LOG["Require Justification -> IncidentChangeLog"]
+```
+
 ---
 
 ## 11. Reporting & Executive Export Engine
+
+```mermaid
+flowchart LR
+    FILTERS["Active Filter Context\n(Scope + Month / Last 7d / Custom Range)"] --> BUILDERS["Dashboard Context Builders\n(_get_dashboard_data & _build_node_dashboard_context)"]
+    BUILDERS --> DB_PRINT["DB Print / PDF Report\n(/dashboard/print/)"]
+    BUILDERS --> NODE_PRINT["Node Infra Print / PDF\n(/dashboard/node/print/)"]
+    BUILDERS --> DB_XLSX["DB Excel Workbook (5 Tabs)\n(/dashboard/excel/)"]
+    BUILDERS --> NODE_XLSX["Node Excel Workbook\n(/dashboard/node/excel/)"]
+```
 
 ### 11.1 Automated Multi-Tab Excel Generation (OpenPyXL)
 DBTRAC generates executive-ready Excel reports formatted to corporate presentation standards:
