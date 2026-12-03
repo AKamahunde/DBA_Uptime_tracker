@@ -131,16 +131,16 @@
     .ws-switcher-row {
         display: flex;
         justify-content: center;
-        margin: 0.15rem 0 1.4rem;
+        margin: 0 0 0.75rem;
     }
     .bento-header-bar {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 1.5rem;
-        padding: 0.25rem 0.15rem 0.5rem;
-        margin-bottom: 1.85rem;
+        gap: 1.25rem;
+        padding: 0 0.15rem 0.25rem;
+        margin-bottom: 1.15rem;
     }
     .bento-row-3 {
         display: grid;
@@ -324,7 +324,7 @@
 {% endif %}
 
 <!-- CANVAS-CLEAN HEADER ROW (Greeting Left + Compact Filter & Export Pills Right) -->
-<div class="bento-header-bar" style="margin-bottom: 1.55rem;">
+<div class="bento-header-bar" style="margin-bottom: 1.15rem;">
     <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
         Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
     </h2>
@@ -542,6 +542,16 @@
                         <line x1="10" y1="65" x2="310" y2="65" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
                         {% endif %}
                     </svg>
+                    {% if db_conn_sparkline.bars and selected_db == 'All Databases' %}
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.45rem 0.85rem; padding-top: 0.45rem; border-top: 1px solid #f1f5f9; margin-top: 0.3rem; font-size: 0.68rem; color: #475569;">
+                        {% for b in db_conn_sparkline.bars %}
+                        <span style="display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600;">
+                            <span style="width: 8px; height: 8px; border-radius: 2px; background: {{ b.legend_color }}; flex-shrink: 0;"></span>
+                            <span>{{ b.legend_name }}</span>
+                        </span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 
@@ -1040,6 +1050,16 @@
                         <line x1="10" y1="65" x2="310" y2="65" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4,4" />
                         {% endif %}
                     </svg>
+                    {% if db_conn_sparkline.bars and selected_db == 'All Databases' %}
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.45rem 0.85rem; padding-top: 0.45rem; border-top: 1px solid #f1f5f9; margin-top: 0.3rem; font-size: 0.68rem; color: #475569;">
+                        {% for b in db_conn_sparkline.bars %}
+                        <span style="display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600;">
+                            <span style="width: 8px; height: 8px; border-radius: 2px; background: {{ b.legend_color }}; flex-shrink: 0;"></span>
+                            <span>{{ b.legend_name }}</span>
+                        </span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
                 </div>
             </div>
 

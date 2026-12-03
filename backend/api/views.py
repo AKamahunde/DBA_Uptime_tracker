@@ -873,11 +873,12 @@ def _build_db_summary_narrative(filtered_data, selected_db, period_display, star
     return lede_text, watch_item_text, avg_mttr
 
 
-def _build_sparkline_geometry(values, width=320, height=92, pad_x=10, pad_y=10, labels=None, short_labels=None, bar_colors=None, warn_pct=None, crit_pct=None, unit="", max_bars=12):
-    """Compute SVG mini-bar and sparkline geometry with x-axis and value labels."""
+def _build_sparkline_geometry(values, width=320, height=92, pad_x=10, pad_y=10, labels=None, short_labels=None, legend_names=None, bar_colors=None, warn_pct=None, crit_pct=None, unit="", max_bars=12):
+    """Compute SVG mini-bar and sparkline geometry with x-axis, value labels, and legend metadata."""
     raw_vals = []
     raw_labels = []
     raw_short = []
+    raw_legend = []
     raw_colors = []
     for idx, v in enumerate(values or []):
         try:
@@ -886,6 +887,8 @@ def _build_sparkline_geometry(values, width=320, height=92, pad_x=10, pad_y=10, 
             raw_labels.append(lbl)
             s_lbl = short_labels[idx] if short_labels and idx < len(short_labels) else str(lbl)[:6]
             raw_short.append(s_lbl)
+            l_name = legend_names[idx] if legend_names and idx < len(legend_names) else lbl
+            raw_legend.append(l_name)
             raw_colors.append(bar_colors[idx] if bar_colors and idx < len(bar_colors) else None)
         except (TypeError, ValueError):
             pass
@@ -893,6 +896,7 @@ def _build_sparkline_geometry(values, width=320, height=92, pad_x=10, pad_y=10, 
     bar_slice = raw_vals[-max_bars:]
     bar_label_slice = raw_labels[-max_bars:]
     bar_short_slice = raw_short[-max_bars:]
+    bar_legend_slice = raw_legend[-max_bars:]
     bar_color_slice = raw_colors[-max_bars:]
     bars = []
     baseline_y = height - 16.0
@@ -935,6 +939,8 @@ def _build_sparkline_geometry(values, width=320, height=92, pad_x=10, pad_y=10, 
                 'baseline_y': baseline_y,
                 'val_disp': val_disp,
                 'short_label': bar_short_slice[i],
+                'legend_name': bar_legend_slice[i],
+                'legend_color': custom_c or color,
                 'color': color,
                 'title': f"{bar_label_slice[i]}: {val_disp}{unit}",
                 'is_last': i == n_bars - 1,
@@ -1468,6 +1474,7 @@ def dashboard(request):
             height=92,
             labels=eng_labels,
             short_labels=eng_short,
+            legend_names=[item['database'].replace('MS SQL Server', 'MS SQL') for item in dashboard_data],
             bar_colors=eng_colors,
             unit=" conn",
             max_bars=4,
@@ -4910,6 +4917,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         key=lambda vm: float(vm.get('memory_percent', 0) or 0),
         reverse=True,
     )[:8]
+    vm_palette = ['#dc2626', '#ea580c', '#F2A900', '#1d4ed8', '#0891b2', '#70B300', '#7c3aed', '#00205B']
     if active_vms_for_bars:
         vm_label_map = {
             'nickledbdrclone': 'drclon',
@@ -4931,12 +4939,16 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             vm_label_map.get((vm.get('vm_key') or vm.get('short_name') or '').lower(), (vm.get('short_name') or vm.get('display_name') or 'VM').split()[0][:6])
             for vm in active_vms_for_bars
         ]
+        vm_legend_names = [(vm.get('short_name') or vm.get('display_name') or 'VM').replace('databasevm (nickledbnew)', 'databasevm') for vm in active_vms_for_bars]
+        vm_bar_colors = [vm_palette[i % len(vm_palette)] for i in range(len(active_vms_for_bars))]
     else:
         vm_bar_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes[:8]]
         vm_bar_labels = [f"{n.get('display_name', n.get('node_name', 'Node'))} RAM" for n in active_nodes[:8]]
         vm_short_labels = [(n.get('display_name') or n.get('node_name') or 'Node')[:6] for n in active_nodes[:8]]
+        vm_legend_names = [n.get('display_name') or n.get('node_name') or 'Node' for n in active_nodes[:8]]
+        vm_bar_colors = [vm_palette[i % len(vm_palette)] for i in range(len(active_nodes[:8]))]
     vm_fleet_sparkline = _build_sparkline_geometry(
-        vm_bar_vals, width=320, height=92, labels=vm_bar_labels, short_labels=vm_short_labels, warn_pct=80.0, crit_pct=90.0, unit="%", max_bars=8
+        vm_bar_vals, width=320, height=92, labels=vm_bar_labels, short_labels=vm_short_labels, legend_names=vm_legend_names, bar_colors=vm_bar_colors, unit="%", max_bars=8
     )
 
     return {
