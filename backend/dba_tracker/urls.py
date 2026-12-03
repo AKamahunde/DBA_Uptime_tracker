@@ -19,7 +19,7 @@ from django.urls import path, include
 from django.views.generic import RedirectView
 
 urlpatterns = [
-    path('favicon.ico', RedirectView.as_view(url='/static/favicon.ico', permanent=True)),
+    path('favicon.ico', RedirectView.as_view(url='/static/favicon.ico?v=5', permanent=False)),
     path('admin/', admin.site.urls),
     path('api/etl/', include('etl.urls')),
     path('', include('api.urls')),
