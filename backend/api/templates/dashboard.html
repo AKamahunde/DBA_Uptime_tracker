@@ -269,47 +269,58 @@
 </style>
 
 {% if can_view_db_dashboard or can_view_infra_dashboard %}
-{% if can_view_db_dashboard and can_view_infra_dashboard %}
-<div class="ws-switcher-row">
-    <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces" style="background: #ffffff; border-color: #e2e8f0; padding: 0.3rem; box-shadow: 0 2px 10px rgba(0, 32, 91, 0.04);">
-        <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}" style="padding: 0.42rem 1.2rem;">
-            Databases
-        </button>
-        <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}" style="padding: 0.42rem 1.2rem;">
-            Node Infrastructure
-        </button>
+<!-- TOP GREETING, WORKSPACE SWITCHER & SCOPE PILLS CARD (Mockup v2 Layout) -->
+<div class="bento-card" style="margin-bottom: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+    <!-- Row 1: Greeting + Dual-Role Workspace Switcher -->
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
+                <h2 style="margin: 0; font-size: 1.38rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
+                    Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user.first_name|default:user.username }}</span>
+                </h2>
+
+                {% if can_view_db_dashboard and can_view_infra_dashboard %}
+                    <div class="pill-group" role="tablist" aria-label="Dashboard Workspaces">
+                        <button type="button" id="wsBtnDatabases" onclick="switchWorkspaceTab('databases')" class="pill-tab {% if active_dashboard_tab == 'databases' %}active{% endif %}">
+                            Databases
+                        </button>
+                        <button type="button" id="wsBtnInfrastructure" onclick="switchWorkspaceTab('infrastructure')" class="pill-tab {% if active_dashboard_tab == 'infrastructure' %}active{% endif %}">
+                            Node Infrastructure
+                        </button>
+                    </div>
+                {% elif can_view_db_dashboard %}
+                    <span class="status-pill pill-navy">Databases</span>
+                {% else %}
+                    <span class="status-pill pill-navy">Node Infrastructure</span>
+                {% endif %}
+            </div>
+            <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">
+                <span id="hdrWindowDb" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}">
+                    Showing <strong style="color: #00205B;">Database Telemetry</strong> &bull; Window: <strong style="color: #00205B;">{{ period_display }}</strong>
+                </span>
+                <span id="hdrWindowInfra" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}">
+                    Showing <strong style="color: #00205B;">Node &amp; Guest VM Telemetry</strong> &bull; Window: <strong style="color: #00205B;">{{ node_period_display }}</strong>
+                </span>
+            </div>
+        </div>
     </div>
-</div>
-{% endif %}
 
-<!-- TOP GREETING & CONTEXTUAL FILTER HEADER (Spacious Canvas-Clean) -->
-<div class="bento-header-bar">
-    <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-        <h2 style="margin: 0; font-size: 1.55rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
-            Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user.first_name|default:user.username }}</span>
-        </h2>
-
-        {% if can_view_db_dashboard and not can_view_infra_dashboard %}
-            <span class="status-pill pill-navy">Databases</span>
-        {% elif can_view_infra_dashboard and not can_view_db_dashboard %}
-            <span class="status-pill pill-navy">Node Infrastructure</span>
-        {% endif %}
-    </div>
-
-    <!-- Contextual Filter Form & Export Action -->
-    <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+    <!-- Row 2: Clickable Scope Pill Bar + Period + Export -->
+    <div>
         {% if can_view_db_dashboard %}
-        <div id="dbControlsWrap" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}" style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
+        <div id="dbControlsWrap" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}" style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+            <div class="pill-group" role="group" aria-label="Database Scope">
+                <a href="?database_select=All Databases&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'All Databases' %}active{% endif %}">All DBs</a>
+                <a href="?database_select=Oracle&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'Oracle' %}active{% endif %}">Oracle</a>
+                <a href="?database_select=MySQL&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'MySQL' %}active{% endif %}">MySQL</a>
+                <a href="?database_select=MS SQL Server&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'MS SQL Server' or selected_db == 'MKInsight' %}active{% endif %}">MS SQL</a>
+                <a href="?database_select=PostgreSQL&month={{ reporting_month }}&period_mode={{ period_mode }}&start_date={{ start_date }}&end_date={{ end_date }}&node_select={{ selected_node }}&tab=databases" class="pill-tab {% if selected_db == 'PostgreSQL' %}active{% endif %}">PostgreSQL</a>
+            </div>
+
             <form id="dbFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, false); return false;" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0;">
+                <input type="hidden" name="database_select" value="{{ selected_db }}">
                 <input type="hidden" name="node_select" value="{{ selected_node }}">
-                <select name="database_select" onchange="submitDbFilter(this)" class="filter-pill-select" aria-label="Database Scope">
-                    <option value="All Databases" {% if selected_db == 'All Databases' %}selected{% endif %}>All Databases</option>
-                    <option value="Oracle" {% if selected_db == 'Oracle' %}selected{% endif %}>Oracle (ERP Suite)</option>
-                    <option value="MySQL" {% if selected_db == 'MySQL' %}selected{% endif %}>MySQL (NMS360 / DMT)</option>
-                    <option value="MS SQL Server" {% if selected_db == 'MS SQL Server' or selected_db == 'MKInsight' %}selected{% endif %}>MS SQL Server (MKInsight)</option>
-                    <option value="PostgreSQL" {% if selected_db == 'PostgreSQL' %}selected{% endif %}>PostgreSQL (CCIS / ODK-X)</option>
-                </select>
-                <select name="period_mode" onchange="handlePeriodModeChange(this, false)" class="filter-pill-select" aria-label="Period Type">
+                <select name="period_mode" onchange="handlePeriodModeChange(this, false)" class="filter-pill-select" aria-label="Period Type" style="background: #f8fafc;">
                     <option value="month" {% if period_mode == 'month' or not period_mode %}selected{% endif %}>By Month</option>
                     <option value="last_7d" {% if period_mode == 'last_7d' %}selected{% endif %}>Last 7 Days</option>
                     <option value="last_30d" {% if period_mode == 'last_30d' %}selected{% endif %}>Last 30 Days</option>
@@ -318,17 +329,18 @@
                     <option value="custom" {% if period_mode == 'custom' %}selected{% endif %}>Custom Range</option>
                 </select>
                 <div class="period-month-wrap" style="display: {% if period_mode == 'month' or not period_mode %}flex{% else %}none{% endif %};">
-                    <input type="month" name="month" value="{{ reporting_month }}" onchange="submitDbFilter(this)" class="filter-pill-input" aria-label="Reporting Month">
+                    <input type="month" name="month" value="{{ reporting_month }}" onchange="submitDbFilter(this)" class="filter-pill-input" aria-label="Reporting Month" style="background: #f8fafc;">
                 </div>
                 <div class="period-range-wrap" style="display: {% if period_mode and period_mode != 'month' %}flex{% else %}none{% endif %}; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
-                    <input type="date" name="start_date" value="{{ start_date }}" class="filter-pill-input" aria-label="Start Date">
-                    <input type="date" name="end_date" value="{{ end_date }}" class="filter-pill-input" aria-label="End Date">
-                    <button type="button" onclick="applyCustomDateRange(this.form, false)" class="btn btn-primary" style="padding: 0.42rem 0.85rem; font-size: 0.78rem;">Apply</button>
+                    <input type="date" name="start_date" value="{{ start_date }}" class="filter-pill-input" aria-label="Start Date" style="background: #f8fafc;">
+                    <input type="date" name="end_date" value="{{ end_date }}" class="filter-pill-input" aria-label="End Date" style="background: #f8fafc;">
+                    <button type="button" onclick="applyCustomDateRange(this.form, false)" class="btn btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.78rem;">Apply</button>
                 </div>
             </form>
+
             <div class="export-dropdown">
-                <button class="btn btn-primary" type="button" style="padding: 0.46rem 0.95rem; font-size: 0.8rem;">
-                    Export Report <span style="font-size: 0.65rem;">&#9662;</span>
+                <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.78rem;">
+                    &darr; Export DB Report <span style="font-size: 0.62rem;">&#9662;</span>
                 </button>
                 <div class="export-dropdown-content">
                     <a href="javascript:void(0)" onclick="openExportModal()">Export PDF Report</a>
@@ -339,16 +351,18 @@
         {% endif %}
 
         {% if can_view_infra_dashboard %}
-        <div id="node-infrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}" style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
+        <div id="node-infrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}" style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+            <div class="pill-group" role="group" aria-label="Node Scope">
+                <a href="?node_select=All Nodes&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'All Nodes' %}active{% endif %}">All Nodes</a>
+                <a href="?node_select=OLKVM&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'OLKVM' %}active{% endif %}">OLKVM</a>
+                <a href="?node_select=Proxmox&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'Proxmox' %}active{% endif %}">Proxmox</a>
+                <a href="?node_select=Proxmox DR&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode }}&node_start_date={{ node_start_date }}&node_end_date={{ node_end_date }}&database_select={{ selected_db }}&tab=infrastructure" class="pill-tab {% if selected_node == 'Proxmox DR' %}active{% endif %}">Proxmox DR</a>
+            </div>
+
             <form id="nodeFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, true); return false;" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0;">
+                <input type="hidden" name="node_select" value="{{ selected_node }}">
                 <input type="hidden" name="database_select" value="{{ selected_db }}">
-                <select name="node_select" onchange="submitNodeScopeFilter(this)" class="filter-pill-select" aria-label="Node Scope">
-                    <option value="All Nodes" {% if selected_node == 'All Nodes' %}selected{% endif %}>All Nodes</option>
-                    <option value="OLKVM" {% if selected_node == 'OLKVM' %}selected{% endif %}>OLKVM</option>
-                    <option value="Proxmox" {% if selected_node == 'Proxmox' %}selected{% endif %}>Proxmox</option>
-                    <option value="Proxmox DR" {% if selected_node == 'Proxmox DR' %}selected{% endif %}>Proxmox DR</option>
-                </select>
-                <select name="node_period_mode" onchange="handlePeriodModeChange(this, true)" class="filter-pill-select" aria-label="Node Period Type">
+                <select name="node_period_mode" onchange="handlePeriodModeChange(this, true)" class="filter-pill-select" aria-label="Node Period Type" style="background: #f8fafc;">
                     <option value="month" {% if node_period_mode == 'month' or not node_period_mode %}selected{% endif %}>By Month</option>
                     <option value="last_7d" {% if node_period_mode == 'last_7d' %}selected{% endif %}>Last 7 Days</option>
                     <option value="last_30d" {% if node_period_mode == 'last_30d' %}selected{% endif %}>Last 30 Days</option>
@@ -357,17 +371,18 @@
                     <option value="custom" {% if node_period_mode == 'custom' %}selected{% endif %}>Custom Range</option>
                 </select>
                 <div class="period-month-wrap" style="display: {% if node_period_mode == 'month' or not node_period_mode %}flex{% else %}none{% endif %};">
-                    <input type="month" name="node_month" value="{{ node_reporting_month }}" onchange="submitNodeScopeFilter(this)" class="filter-pill-input" aria-label="Node Reporting Month">
+                    <input type="month" name="node_month" value="{{ node_reporting_month }}" onchange="submitNodeScopeFilter(this)" class="filter-pill-input" aria-label="Node Reporting Month" style="background: #f8fafc;">
                 </div>
                 <div class="period-range-wrap" style="display: {% if node_period_mode and node_period_mode != 'month' %}flex{% else %}none{% endif %}; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
-                    <input type="date" name="node_start_date" value="{{ node_start_date }}" class="filter-pill-input" aria-label="Node Start Date">
-                    <input type="date" name="node_end_date" value="{{ node_end_date }}" class="filter-pill-input" aria-label="Node End Date">
-                    <button type="button" onclick="applyCustomDateRange(this.form, true)" class="btn btn-primary" style="padding: 0.42rem 0.85rem; font-size: 0.78rem;">Apply</button>
+                    <input type="date" name="node_start_date" value="{{ node_start_date }}" class="filter-pill-input" aria-label="Node Start Date" style="background: #f8fafc;">
+                    <input type="date" name="node_end_date" value="{{ node_end_date }}" class="filter-pill-input" aria-label="Node End Date" style="background: #f8fafc;">
+                    <button type="button" onclick="applyCustomDateRange(this.form, true)" class="btn btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.78rem;">Apply</button>
                 </div>
             </form>
+
             <div class="export-dropdown">
-                <button class="btn btn-primary" type="button" style="padding: 0.46rem 0.95rem; font-size: 0.8rem;">
-                    Export Report <span style="font-size: 0.65rem;">&#9662;</span>
+                <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.78rem;">
+                    &darr; Export Node Report <span style="font-size: 0.62rem;">&#9662;</span>
                 </button>
                 <div class="export-dropdown-content">
                     <a href="javascript:void(0)" onclick="openNodeExportModal()">Export PDF Report</a>
@@ -386,247 +401,6 @@
 {% if can_view_db_dashboard %}
 <section id="workspaceDatabases" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}">
 
-    {% if selected_db != 'All Databases' %}
-    <!-- SCOPED DATABASE PROFILE HERO CARD -->
-    {% for row in dashboard_data %}
-        {% if row.database == selected_db %}
-        <div class="bento-card" style="margin-bottom: 1rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-                <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em;">Database Engine Profile</span>
-                <div style="display: flex; align-items: center; gap: 0.65rem;">
-                    <span class="status-pill {% if row.health_status == 'HEALTHY' %}pill-green{% elif row.health_status == 'WARNING' %}pill-amber{% else %}pill-red{% endif %}">
-                        <span class="dot {% if row.health_status == 'HEALTHY' %}dot-green{% elif row.health_status == 'WARNING' %}dot-amber{% else %}dot-red{% endif %}"></span>
-                        {% if row.health_status == 'HEALTHY' %}Healthy{% elif row.health_status == 'WARNING' %}Warning{% else %}Outage{% endif %}
-                    </span>
-                    <a href="?database_select=All Databases&month={{ reporting_month }}&tab=databases" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&larr; All Databases</a>
-                </div>
-            </div>
-
-            <div style="display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
-                <div style="flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 120px; height: 54px;">
-                    {% if row.database == 'Oracle' %}
-                        <img src="/static/oracle_logo.png" alt="Oracle Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                    {% elif row.database == 'MySQL' %}
-                        <img src="/static/mysql_logo.png" alt="MySQL Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                    {% elif row.database == 'MS SQL Server' %}
-                        <img src="/static/mssql_logo.png" alt="MS SQL Server Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                    {% elif row.database == 'PostgreSQL' %}
-                        <img src="/static/postgres_logo.png" alt="PostgreSQL Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                    {% endif %}
-                </div>
-                <div style="flex: 1; min-width: 240px;">
-                    <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: #00205B;">
-                        {% if row.database == 'Oracle' %}Core Enterprise ERP Suite
-                        {% elif row.database == 'MySQL' %}NMS360, DMT &amp; In-House Apps
-                        {% elif row.database == 'MS SQL Server' %}MKInsight Audit Framework
-                        {% elif row.database == 'PostgreSQL' %}Cold Chain Information System (CCIS / ODK-X)
-                        {% else %}{{ row.database }} Profile{% endif %}
-                    </h2>
-                    <div style="font-family: monospace; font-size: 0.8rem; font-weight: 700; color: #0284c7; margin-top: 0.2rem;">
-                        {% if row.database == 'Oracle' %}nmsinfra / nmsebs{% elif row.database == 'MySQL' %}nickledbnew (Replicated to nickledbdr){% elif row.database == 'PostgreSQL' %}ccisprod_db (PostgreSQL 17 + PostGIS 3.5 on Docker Swarm){% else %}Pentana (Standalone){% endif %}
-                    </div>
-                </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; border-top: 1px solid #f1f5f9; padding-top: 1rem;">
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Availability</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: #00205B;">{{ row.availability }}</strong>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Active Outages</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: {% if row.active_incidents > 0 %}#dc2626{% else %}#00205B{% endif %};">{{ row.active_incidents }}</strong>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Backup Success</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: #00205B;">{{ row.backup_success }}</strong>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Replication</div>
-                    <strong style="font-size: 1.35rem; font-weight: 700; color: {% if row.replication_status == 'Healthy' %}#3f6e00{% elif row.replication_status == 'No Data' or row.replication_status == 'N/A' %}#64748b{% else %}#dc2626{% endif %};">{{ row.replication_status }}</strong>
-                </div>
-                {% if row.max_connections > 0 %}
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Connections ({{ row.conn_util_pct }}%)</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %};">
-                        {{ row.connections }} <span style="font-size: 0.85rem; color: #94a3b8; font-weight: 600;">/ {{ row.max_connections }}</span>
-                    </strong>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
-    {% endfor %}
-
-    <!-- SCOPED 3-COLUMN ANALYTICS ROW -->
-    <div class="scoped-grid scoped-grid-3col">
-        <!-- Col 1: SLA Operational Metrics Table -->
-        <div class="bento-card" style="display: flex; flex-direction: column; justify-content: space-between;">
-            <div>
-                <h3 style="margin: 0 0 0.85rem 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">SLA &amp; Operational Scorecard</h3>
-                <table class="bento-table" style="font-size: 0.78rem;">
-                    <thead>
-                        <tr>
-                            <th>Metric</th>
-                            <th style="text-align: center;">Current</th>
-                            <th style="text-align: center;">Target</th>
-                            <th style="text-align: right;">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td style="font-weight: 700; color: #00205B;">Availability</td>
-                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.availability }}</td>
-                            <td style="text-align: center; color: #64748b;">&ge; {{ target_sla_val }}%</td>
-                            <td style="text-align: right;"><span class="{% if database_detail.status.availability == 'Meets SLA' %}cell-meets{% elif database_detail.status.availability == 'Warning' %}cell-warning{% elif database_detail.status.availability == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.availability }}</span></td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight: 700; color: #00205B;">Planned Down</td>
-                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{% if database_detail.current.planned_downtime != 'No Data' %}{{ database_detail.current.planned_downtime }}h{% else %}—{% endif %}</td>
-                            <td style="text-align: center; color: #64748b;">&le; 48h</td>
-                            <td style="text-align: right;"><span class="{% if database_detail.status.planned_downtime == 'Meets SLA' %}cell-meets{% elif database_detail.status.planned_downtime == 'Warning' %}cell-warning{% elif database_detail.status.planned_downtime == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.planned_downtime }}</span></td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight: 700; color: #00205B;">Unplanned Down</td>
-                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{% if database_detail.current.unplanned_downtime != 'No Data' %}{{ database_detail.current.unplanned_downtime }}h{% else %}—{% endif %}</td>
-                            <td style="text-align: center; color: #64748b;">&le; 2h</td>
-                            <td style="text-align: right;"><span class="{% if database_detail.status.unplanned_downtime == 'Meets SLA' %}cell-meets{% elif database_detail.status.unplanned_downtime == 'Warning' %}cell-warning{% elif database_detail.status.unplanned_downtime == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.unplanned_downtime }}</span></td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight: 700; color: #00205B;">Incidents</td>
-                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.total_incidents }}</td>
-                            <td style="text-align: center; color: #64748b;">&le; 4/mo</td>
-                            <td style="text-align: right;"><span class="{% if database_detail.status.total_incidents == 'Meets SLA' %}cell-meets{% elif database_detail.status.total_incidents == 'Warning' %}cell-warning{% elif database_detail.status.total_incidents == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.total_incidents }}</span></td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight: 700; color: #00205B;">MTTR</td>
-                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.mttr_mins }}m</td>
-                            <td style="text-align: center; color: #64748b;">&le; 30m</td>
-                            <td style="text-align: right;"><span class="{% if database_detail.status.mttr_mins == 'Meets SLA' %}cell-meets{% elif database_detail.status.mttr_mins == 'Warning' %}cell-warning{% elif database_detail.status.mttr_mins == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.mttr_mins }}</span></td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight: 700; color: #00205B;">Backups</td>
-                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.backup_success }}</td>
-                            <td style="text-align: center; color: #64748b;">100%</td>
-                            <td style="text-align: right;"><span class="{% if database_detail.status.backup_success == 'Meets SLA' %}cell-meets{% elif database_detail.status.backup_success == 'Warning' %}cell-warning{% elif database_detail.status.backup_success == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.backup_success }}</span></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- Col 2: Scoped 6-Month Bar Chart -->
-        <div class="bento-card" style="display: flex; flex-direction: column; justify-content: space-between;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
-                <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">{{ selected_db }} 6-Month Trend</h3>
-                    <div id="dbBarSub" style="font-size: 0.74rem; color: #64748b;">Monthly SLA availability (%)</div>
-                </div>
-                <div class="pill-group">
-                    <button type="button" onclick="renderDbChart('avail', this)" class="pill-tab db-bar-btn active">Uptime %</button>
-                    <button type="button" onclick="renderDbChart('backups', this)" class="pill-tab db-bar-btn">Backups %</button>
-                    <button type="button" onclick="renderDbChart('downtime', this)" class="pill-tab db-bar-btn">Down hrs</button>
-                </div>
-            </div>
-            <svg id="dbBarSvg" viewBox="0 0 460 205" style="width: 100%; height: auto; min-height: 185px;"></svg>
-            <div style="display: flex; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 0.6rem; font-size: 0.72rem; color: #64748b;">
-                <span>6-Mo Avg: <strong style="color: #00205B;">{{ trend_recent_avg }}%</strong></span>
-                <span>Target: <strong style="color: #70B300;">&ge; {{ target_sla_val }}%</strong></span>
-            </div>
-        </div>
-
-        <!-- Col 3: Scoped DB Status & Alerts -->
-        <div class="bento-card" style="display: flex; flex-direction: column;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
-                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">{{ selected_db }} Status &amp; Alerts</h3>
-                <span class="status-pill {% if attention_items %}pill-amber{% else %}pill-green{% endif %}">
-                    {% if attention_items %}{{ attention_items|length }} Alert(s){% else %}Normal{% endif %}
-                </span>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 240px; overflow-y: auto;">
-                {% for item in attention_items %}
-                    <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}">{{ item.message|safe }}</div>
-                {% empty %}
-                    <div class="status-pill pill-green" style="justify-content: flex-start; padding: 0.55rem 0.75rem;">&#10003; No active {{ selected_db }} outages</div>
-                    <div class="status-pill pill-green" style="justify-content: flex-start; padding: 0.55rem 0.75rem;">&#10003; Backup success rate on target</div>
-                    <div class="status-pill pill-green" style="justify-content: flex-start; padding: 0.55rem 0.75rem;">&#10003; Engine checks healthy</div>
-                {% endfor %}
-            </div>
-        </div>
-    </div>
-
-    {% for row in dashboard_data %}
-        {% if row.database == selected_db and row.max_connections > 0 %}
-        <!-- Scoped Connection Pool & Performance -->
-        <div class="bento-card" style="margin-bottom: 1rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Connection Pool &amp; Engine Performance</h3>
-                <div style="font-size: 0.76rem; color: #64748b;">
-                    <span class="status-pill {% if row.perf_status == 'Critical' %}pill-red{% elif row.perf_status == 'Warning' %}pill-amber{% else %}pill-green{% endif %}">{{ row.perf_status|default:"Healthy" }}</span>
-                    {% if row.conn_updated_at %}
-                    <span style="margin-left: 0.45rem;">Updated {{ row.conn_updated_at|date:"d M Y H:i" }}</span>
-                    {% endif %}
-                </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 1.15rem; margin-bottom: 1.15rem;">
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Active Connections</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %}; margin-top: 0.2rem;">{{ row.connections }}</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Max Connections</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.max_connections }}</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Headroom</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.conn_headroom < 200 %}#dc2626{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.conn_headroom }}</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Running Threads</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.threads_running }}</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Blocked (Locks)</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.blocked_queries >= 5 %}#dc2626{% elif row.blocked_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.blocked_queries }}</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Long Queries (&gt;10s)</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.long_running_queries >= 5 %}#dc2626{% elif row.long_running_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.long_running_queries }}</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">
-                        {% if selected_db == 'Oracle' %}Long Ops (&gt;10s){% elif selected_db == 'PostgreSQL' %}Idle in Tx (&gt;60s){% elif selected_db == 'MS SQL Server' %}Deadlocks (&Delta;){% else %}Slow Queries (&Delta;){% endif %}
-                    </div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.slow_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.slow_queries }}</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Buffer Cache Hit</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #00205B; margin-top: 0.2rem;">{{ row.cache_hit_percent }}%</div>
-                </div>
-                <div>
-                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">
-                        {% if selected_db == 'Oracle' %}Rollbacks (&Delta;){% elif selected_db == 'PostgreSQL' %}Rollbacks / Deadlocks{% elif selected_db == 'MS SQL Server' %}Lock Timeouts (&Delta;){% else %}Aborted Connects{% endif %}
-                    </div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.aborted_connections }}</div>
-                </div>
-            </div>
-
-            <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.74rem; margin-bottom: 0.35rem;">
-                    <span style="color: #64748b; font-weight: 700; text-transform: uppercase;">Pool Utilization</span>
-                    <span class="tabular-nums" style="font-weight: 700; color: #00205B;">{{ row.conn_util_pct }}%</span>
-                </div>
-                <div class="bar-track">
-                    <div class="bar-fill" style="width: {{ row.conn_util_pct }}%; background: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#F2A900{% else %}#70B300{% endif %};"></div>
-                    <div class="bar-tick" style="left: 70%;"></div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-    {% endfor %}
-
-    {% else %}
     <!-- ========================================================== -->
     <!-- DATABASE BENTO ROW 1 (Hero + Bar Chart + Sparkline)  -->
     <!-- ========================================================== -->
@@ -638,7 +412,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                     <div>
                         <div style="font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.72);">Database Availability</div>
-                        <div style="font-size: 0.75rem; color: rgba(255,255,255,0.68); margin-top: 0.15rem;">Production Databases</div>
+                        <div style="font-size: 0.75rem; color: rgba(255,255,255,0.68); margin-top: 0.15rem;">{% if selected_db == 'All Databases' %}Production Databases{% elif selected_db == 'Oracle' %}nmsinfra / nmsebs{% elif selected_db == 'MySQL' %}nickledbnew &rarr; nickledbdr{% elif selected_db == 'PostgreSQL' %}ccisprod_db (ODK-X Swarm){% else %}Pentana (MKInsight){% endif %}</div>
                     </div>
                     <span class="status-pill" style="background: #70B300; color: #ffffff;">{{ kpi_sla_compliance }}</span>
                 </div>
@@ -772,7 +546,205 @@
         </div>
     </div>
 
-    <!-- DATABASE BENTO ROW 2: Downtime Donut + Engine Pool Utilization -->
+    {% if selected_db != 'All Databases' %}
+    <!-- SCOPED DATABASE PROFILE HERO CARD -->
+    {% for row in dashboard_data %}
+        {% if row.database == selected_db %}
+        <div class="bento-card" style="margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em;">Database Engine Profile</span>
+                <div style="display: flex; align-items: center; gap: 0.65rem;">
+                    <span class="status-pill {% if row.health_status == 'HEALTHY' %}pill-green{% elif row.health_status == 'WARNING' %}pill-amber{% else %}pill-red{% endif %}">
+                        <span class="dot {% if row.health_status == 'HEALTHY' %}dot-green{% elif row.health_status == 'WARNING' %}dot-amber{% else %}dot-red{% endif %}"></span>
+                        {% if row.health_status == 'HEALTHY' %}Healthy{% elif row.health_status == 'WARNING' %}Warning{% else %}Outage{% endif %}
+                    </span>
+                    <a href="?database_select=All Databases&month={{ reporting_month }}&tab=databases" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&larr; All Databases</a>
+                </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
+                <div style="flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 120px; height: 54px;">
+                    {% if row.database == 'Oracle' %}
+                        <img src="/static/oracle_logo.png" alt="Oracle Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                    {% elif row.database == 'MySQL' %}
+                        <img src="/static/mysql_logo.png" alt="MySQL Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                    {% elif row.database == 'MS SQL Server' %}
+                        <img src="/static/mssql_logo.png" alt="MS SQL Server Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                    {% elif row.database == 'PostgreSQL' %}
+                        <img src="/static/postgres_logo.png" alt="PostgreSQL Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                    {% endif %}
+                </div>
+                <div style="flex: 1; min-width: 240px;">
+                    <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: #00205B;">
+                        {% if row.database == 'Oracle' %}Core Enterprise ERP Suite
+                        {% elif row.database == 'MySQL' %}NMS360, DMT &amp; In-House Apps
+                        {% elif row.database == 'MS SQL Server' %}MKInsight Audit Framework
+                        {% elif row.database == 'PostgreSQL' %}Cold Chain Information System (CCIS / ODK-X)
+                        {% else %}{{ row.database }} Profile{% endif %}
+                    </h2>
+                    <div style="font-family: monospace; font-size: 0.8rem; font-weight: 700; color: #0284c7; margin-top: 0.2rem;">
+                        {% if row.database == 'Oracle' %}nmsinfra / nmsebs{% elif row.database == 'MySQL' %}nickledbnew (Replicated to nickledbdr){% elif row.database == 'PostgreSQL' %}ccisprod_db (PostgreSQL 17 + PostGIS 3.5 on Docker Swarm){% else %}Pentana (Standalone){% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; border-top: 1px solid #f1f5f9; padding-top: 1rem;">
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Availability</div>
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: #00205B;">{{ row.availability }}</strong>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Active Outages</div>
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: {% if row.active_incidents > 0 %}#dc2626{% else %}#00205B{% endif %};">{{ row.active_incidents }}</strong>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Backup Success</div>
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: #00205B;">{{ row.backup_success }}</strong>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Replication</div>
+                    <strong style="font-size: 1.35rem; font-weight: 700; color: {% if row.replication_status == 'Healthy' %}#3f6e00{% elif row.replication_status == 'No Data' or row.replication_status == 'N/A' %}#64748b{% else %}#dc2626{% endif %};">{{ row.replication_status }}</strong>
+                </div>
+                {% if row.max_connections > 0 %}
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Connections ({{ row.conn_util_pct }}%)</div>
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %};">
+                        {{ row.connections }} <span style="font-size: 0.85rem; color: #94a3b8; font-weight: 600;">/ {{ row.max_connections }}</span>
+                    </strong>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
+
+    <!-- SCOPED SLA SCORECARD CARD (Row 1 above already renders 6-month trend & alerts) -->
+    <div class="bento-card" style="margin-bottom: 1rem;">
+            <div>
+                <h3 style="margin: 0 0 0.85rem 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">SLA &amp; Operational Scorecard</h3>
+                <table class="bento-table" style="font-size: 0.78rem;">
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th style="text-align: center;">Current</th>
+                            <th style="text-align: center;">Target</th>
+                            <th style="text-align: right;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="font-weight: 700; color: #00205B;">Availability</td>
+                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.availability }}</td>
+                            <td style="text-align: center; color: #64748b;">&ge; {{ target_sla_val }}%</td>
+                            <td style="text-align: right;"><span class="{% if database_detail.status.availability == 'Meets SLA' %}cell-meets{% elif database_detail.status.availability == 'Warning' %}cell-warning{% elif database_detail.status.availability == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.availability }}</span></td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700; color: #00205B;">Planned Down</td>
+                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{% if database_detail.current.planned_downtime != 'No Data' %}{{ database_detail.current.planned_downtime }}h{% else %}—{% endif %}</td>
+                            <td style="text-align: center; color: #64748b;">&le; 48h</td>
+                            <td style="text-align: right;"><span class="{% if database_detail.status.planned_downtime == 'Meets SLA' %}cell-meets{% elif database_detail.status.planned_downtime == 'Warning' %}cell-warning{% elif database_detail.status.planned_downtime == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.planned_downtime }}</span></td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700; color: #00205B;">Unplanned Down</td>
+                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{% if database_detail.current.unplanned_downtime != 'No Data' %}{{ database_detail.current.unplanned_downtime }}h{% else %}—{% endif %}</td>
+                            <td style="text-align: center; color: #64748b;">&le; 2h</td>
+                            <td style="text-align: right;"><span class="{% if database_detail.status.unplanned_downtime == 'Meets SLA' %}cell-meets{% elif database_detail.status.unplanned_downtime == 'Warning' %}cell-warning{% elif database_detail.status.unplanned_downtime == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.unplanned_downtime }}</span></td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700; color: #00205B;">Incidents</td>
+                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.total_incidents }}</td>
+                            <td style="text-align: center; color: #64748b;">&le; 4/mo</td>
+                            <td style="text-align: right;"><span class="{% if database_detail.status.total_incidents == 'Meets SLA' %}cell-meets{% elif database_detail.status.total_incidents == 'Warning' %}cell-warning{% elif database_detail.status.total_incidents == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.total_incidents }}</span></td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700; color: #00205B;">MTTR</td>
+                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.mttr_mins }}m</td>
+                            <td style="text-align: center; color: #64748b;">&le; 30m</td>
+                            <td style="text-align: right;"><span class="{% if database_detail.status.mttr_mins == 'Meets SLA' %}cell-meets{% elif database_detail.status.mttr_mins == 'Warning' %}cell-warning{% elif database_detail.status.mttr_mins == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.mttr_mins }}</span></td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700; color: #00205B;">Backups</td>
+                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.backup_success }}</td>
+                            <td style="text-align: center; color: #64748b;">100%</td>
+                            <td style="text-align: right;"><span class="{% if database_detail.status.backup_success == 'Meets SLA' %}cell-meets{% elif database_detail.status.backup_success == 'Warning' %}cell-warning{% elif database_detail.status.backup_success == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.backup_success }}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+    </div>
+
+    {% for row in dashboard_data %}
+        {% if row.database == selected_db and row.max_connections > 0 %}
+        <!-- Scoped Connection Pool & Performance -->
+        <div class="bento-card" style="margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Connection Pool &amp; Engine Performance</h3>
+                <div style="font-size: 0.76rem; color: #64748b;">
+                    <span class="status-pill {% if row.perf_status == 'Critical' %}pill-red{% elif row.perf_status == 'Warning' %}pill-amber{% else %}pill-green{% endif %}">{{ row.perf_status|default:"Healthy" }}</span>
+                    {% if row.conn_updated_at %}
+                    <span style="margin-left: 0.45rem;">Updated {{ row.conn_updated_at|date:"d M Y H:i" }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 1.15rem; margin-bottom: 1.15rem;">
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Active Connections</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %}; margin-top: 0.2rem;">{{ row.connections }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Max Connections</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.max_connections }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Headroom</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.conn_headroom < 200 %}#dc2626{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.conn_headroom }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Running Threads</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.threads_running }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Blocked (Locks)</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.blocked_queries >= 5 %}#dc2626{% elif row.blocked_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.blocked_queries }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Long Queries (&gt;10s)</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.long_running_queries >= 5 %}#dc2626{% elif row.long_running_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.long_running_queries }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">
+                        {% if selected_db == 'Oracle' %}Long Ops (&gt;10s){% elif selected_db == 'PostgreSQL' %}Idle in Tx (&gt;60s){% elif selected_db == 'MS SQL Server' %}Deadlocks (&Delta;){% else %}Slow Queries (&Delta;){% endif %}
+                    </div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.slow_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.slow_queries }}</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Buffer Cache Hit</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #00205B; margin-top: 0.2rem;">{{ row.cache_hit_percent }}%</div>
+                </div>
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">
+                        {% if selected_db == 'Oracle' %}Rollbacks (&Delta;){% elif selected_db == 'PostgreSQL' %}Rollbacks / Deadlocks{% elif selected_db == 'MS SQL Server' %}Lock Timeouts (&Delta;){% else %}Aborted Connects{% endif %}
+                    </div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.aborted_connections }}</div>
+                </div>
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.74rem; margin-bottom: 0.35rem;">
+                    <span style="color: #64748b; font-weight: 700; text-transform: uppercase;">Pool Utilization</span>
+                    <span class="tabular-nums" style="font-weight: 700; color: #00205B;">{{ row.conn_util_pct }}%</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-fill" style="width: {{ row.conn_util_pct }}%; background: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                    <div class="bar-tick" style="left: 70%;"></div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
+    {% else %}
+<!-- DATABASE BENTO ROW 2: Downtime Donut + Engine Pool Utilization -->
     <div class="bento-row-3">
         <!-- Left (5/12): Downtime Cause Donut & MTTR -->
         <div class="bento-card bento-col-5">
@@ -1451,11 +1423,11 @@
         for (let i = 0; i <= 3; i++) {
             const y = topY + (chartH / 3) * i;
             const gv = (yMax - (span / 3) * i).toFixed(cfg.decimals);
-            html += `<line x1="44" y1="${y}" x2="444" y2="${y}" stroke="#f1f5f9" stroke-width="1.2" />`;
-            html += `<text x="38" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="600">${gv}${cfg.unit}</text>`;
+            html += `<line x1="58" y1="${y}" x2="452" y2="${y}" stroke="#f1f5f9" stroke-width="1.2" />`;
+            html += `<text x="52" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="600">${gv}${cfg.unit}</text>`;
         }
 
-        const startX = 62, step = 64;
+        const startX = 72, step = 63;
         let lastValidIdx = -1;
         values.forEach((v, i) => { if (v > 0) lastValidIdx = i; });
         if (lastValidIdx < 0) lastValidIdx = values.length - 1;
@@ -1530,6 +1502,8 @@
         document.getElementById('workspaceInfrastructure')?.classList.toggle('ws-hidden', !isInfra);
         document.getElementById('dbControlsWrap')?.classList.toggle('ws-hidden', isInfra);
         document.getElementById('node-infrastructure')?.classList.toggle('ws-hidden', !isInfra);
+        document.getElementById('hdrWindowDb')?.classList.toggle('ws-hidden', isInfra);
+        document.getElementById('hdrWindowInfra')?.classList.toggle('ws-hidden', !isInfra);
         document.getElementById('wsBtnDatabases')?.classList.toggle('active', !isInfra);
         document.getElementById('wsBtnInfrastructure')?.classList.toggle('active', isInfra);
         try {
