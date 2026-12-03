@@ -193,23 +193,23 @@
                             {{ maintenance.activity|truncatechars:85 }}
                         </td>
 
-                        <!-- Status Badge -->
+                        <!-- Status -->
                         <td style="vertical-align: middle; text-align: center;">
-                            <span class="status-badge status-{{ maintenance.status|lower }}" style="display: inline-block; padding: 0.2rem 0.5rem; border-radius: 12px; font-size: 0.72rem; font-weight: 600; text-align: center; width: 85px; text-transform: uppercase;
-                                        {% if maintenance.status == 'Completed' %}background: #e2f0d9; color: #385723;
-                                        {% elif maintenance.status == 'Failed' %}background: #fce4d6; color: #c65911;
-                                        {% elif maintenance.status == 'In Progress' %}background: #fff2cc; color: #d59400;
-                                        {% else %}background: #e8f0fe; color: #1a73e8;{% endif %}">
+                            <span class="status-badge status-{{ maintenance.status|lower }}" style="display: inline-block; font-size: 0.72rem; font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: 0.03em;
+                                        {% if maintenance.status == 'Completed' %}color: #385723;
+                                        {% elif maintenance.status == 'Failed' %}color: #c65911;
+                                        {% elif maintenance.status == 'In Progress' %}color: #d59400;
+                                        {% else %}color: #1a73e8;{% endif %}">
                                 {{ maintenance.status }}
                             </span>
                         </td>
 
-                        <!-- Risk Badge -->
+                        <!-- Risk -->
                         <td style="vertical-align: middle; text-align: center;">
-                            <span class="risk-badge" style="display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; width: 60px; text-align: center; text-transform: uppercase;
-                                        {% if maintenance.risk == 'High' %}background: #fce4d6; color: #c65911;
-                                        {% elif maintenance.risk == 'Medium' %}background: #fff2cc; color: #d59400;
-                                        {% else %}background: #e2f0d9; color: #385723;{% endif %}">
+                            <span class="risk-badge" style="display: inline-block; font-size: 0.72rem; font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: 0.03em;
+                                        {% if maintenance.risk == 'High' %}color: #c65911;
+                                        {% elif maintenance.risk == 'Medium' %}color: #d59400;
+                                        {% else %}color: #385723;{% endif %}">
                                 {{ maintenance.risk }}
                             </span>
                         </td>
