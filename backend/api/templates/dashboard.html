@@ -155,7 +155,7 @@
         align-items: center;
         justify-content: center;
         font-size: 0.68rem;
-        font-weight: 800;
+        font-weight: 700;
         flex-shrink: 0;
         letter-spacing: 0.02em;
     }
@@ -169,7 +169,7 @@
         align-items: center;
         justify-content: center;
         font-size: 0.66rem;
-        font-weight: 800;
+        font-weight: 700;
         text-decoration: none;
         margin-left: -6px;
         transition: transform 0.15s;
@@ -267,7 +267,7 @@
 <!-- TOP GREETING, WORKSPACE SWITCHER & CONTEXTUAL FILTER HEADER (Canvas-Clean) -->
 <div class="bento-header-bar">
     <div style="display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap;">
-        <h2 style="margin: 0; font-size: 1.5rem; font-weight: 800; color: #00205B; letter-spacing: -0.015em;">
+        <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
             Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user.first_name|default:user.username }}</span>
         </h2>
 
@@ -406,7 +406,7 @@
                     {% endif %}
                 </div>
                 <div style="flex: 1; min-width: 240px;">
-                    <h2 style="margin: 0; font-size: 1.3rem; font-weight: 800; color: #00205B;">
+                    <h2 style="margin: 0; font-size: 1.3rem; font-weight: 700; color: #00205B;">
                         {% if row.database == 'Oracle' %}Core Enterprise ERP Suite
                         {% elif row.database == 'MySQL' %}NMS360, DMT &amp; In-House Apps
                         {% elif row.database == 'MS SQL Server' %}MKInsight Audit Framework
@@ -422,24 +422,24 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; border-top: 1px solid #f1f5f9; padding-top: 1rem;">
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Availability</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 800; color: #00205B;">{{ row.availability }}</strong>
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: #00205B;">{{ row.availability }}</strong>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Active Outages</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 800; color: {% if row.active_incidents > 0 %}#dc2626{% else %}#00205B{% endif %};">{{ row.active_incidents }}</strong>
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: {% if row.active_incidents > 0 %}#dc2626{% else %}#00205B{% endif %};">{{ row.active_incidents }}</strong>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Backup Success</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 800; color: #00205B;">{{ row.backup_success }}</strong>
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: #00205B;">{{ row.backup_success }}</strong>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Replication</div>
-                    <strong style="font-size: 1.35rem; font-weight: 800; color: {% if row.replication_status == 'Healthy' %}#3f6e00{% elif row.replication_status == 'No Data' or row.replication_status == 'N/A' %}#64748b{% else %}#dc2626{% endif %};">{{ row.replication_status }}</strong>
+                    <strong style="font-size: 1.35rem; font-weight: 700; color: {% if row.replication_status == 'Healthy' %}#3f6e00{% elif row.replication_status == 'No Data' or row.replication_status == 'N/A' %}#64748b{% else %}#dc2626{% endif %};">{{ row.replication_status }}</strong>
                 </div>
                 {% if row.max_connections > 0 %}
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Connections ({{ row.conn_util_pct }}%)</div>
-                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 800; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %};">
+                    <strong class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %};">
                         {{ row.connections }} <span style="font-size: 0.85rem; color: #94a3b8; font-weight: 600;">/ {{ row.max_connections }}</span>
                     </strong>
                 </div>
@@ -454,7 +454,7 @@
         <!-- Col 1: SLA Operational Metrics Table -->
         <div class="bento-card" style="display: flex; flex-direction: column; justify-content: space-between;">
             <div>
-                <h3 style="margin: 0 0 0.85rem 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">SLA &amp; Operational Scorecard</h3>
+                <h3 style="margin: 0 0 0.85rem 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">SLA &amp; Operational Scorecard</h3>
                 <table class="bento-table" style="font-size: 0.78rem;">
                     <thead>
                         <tr>
@@ -467,7 +467,7 @@
                     <tbody>
                         <tr>
                             <td style="font-weight: 700; color: #00205B;">Availability</td>
-                            <td style="text-align: center; font-weight: 800;" class="tabular-nums">{{ database_detail.current.availability }}</td>
+                            <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ database_detail.current.availability }}</td>
                             <td style="text-align: center; color: #64748b;">&ge; {{ target_sla_val }}%</td>
                             <td style="text-align: right;"><span class="{% if database_detail.status.availability == 'Meets SLA' %}cell-meets{% elif database_detail.status.availability == 'Warning' %}cell-warning{% elif database_detail.status.availability == 'N/A' %}cell-na{% else %}cell-misses{% endif %}">{{ database_detail.status.availability }}</span></td>
                         </tr>
@@ -510,7 +510,7 @@
         <div class="bento-card" style="display: flex; flex-direction: column; justify-content: space-between;">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">{{ selected_db }} 6-Month Trend</h3>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">{{ selected_db }} 6-Month Trend</h3>
                     <div id="dbBarSub" style="font-size: 0.74rem; color: #64748b;">Monthly SLA availability (%)</div>
                 </div>
                 <div class="pill-group">
@@ -529,7 +529,7 @@
         <!-- Col 3: Scoped DB Status & Alerts -->
         <div class="bento-card" style="display: flex; flex-direction: column;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
-                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">{{ selected_db }} Status &amp; Alerts</h3>
+                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">{{ selected_db }} Status &amp; Alerts</h3>
                 <span class="status-pill {% if attention_items %}pill-amber{% else %}pill-green{% endif %}">
                     {% if attention_items %}{{ attention_items|length }} Alert(s){% else %}Normal{% endif %}
                 </span>
@@ -551,7 +551,7 @@
         <!-- Scoped Connection Pool & Performance -->
         <div class="bento-card" style="margin-bottom: 1rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">Connection Pool &amp; Engine Performance</h3>
+                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Connection Pool &amp; Engine Performance</h3>
                 <div style="font-size: 0.76rem; color: #64748b;">
                     <span class="status-pill {% if row.perf_status == 'Critical' %}pill-red{% elif row.perf_status == 'Warning' %}pill-amber{% else %}pill-green{% endif %}">{{ row.perf_status|default:"Healthy" }}</span>
                     {% if row.conn_updated_at %}
@@ -563,50 +563,50 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 1.15rem; margin-bottom: 1.15rem;">
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Active Connections</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %}; margin-top: 0.2rem;">{{ row.connections }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#925800{% else %}#00205B{% endif %}; margin-top: 0.2rem;">{{ row.connections }}</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Max Connections</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: #1e293b; margin-top: 0.2rem;">{{ row.max_connections }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.max_connections }}</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Headroom</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: {% if row.conn_headroom < 200 %}#dc2626{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.conn_headroom }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.conn_headroom < 200 %}#dc2626{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.conn_headroom }}</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Running Threads</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: #1e293b; margin-top: 0.2rem;">{{ row.threads_running }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.threads_running }}</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Blocked (Locks)</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: {% if row.blocked_queries >= 5 %}#dc2626{% elif row.blocked_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.blocked_queries }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.blocked_queries >= 5 %}#dc2626{% elif row.blocked_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.blocked_queries }}</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Long Queries (&gt;10s)</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: {% if row.long_running_queries >= 5 %}#dc2626{% elif row.long_running_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.long_running_queries }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.long_running_queries >= 5 %}#dc2626{% elif row.long_running_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.long_running_queries }}</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">
                         {% if selected_db == 'Oracle' %}Long Ops (&gt;10s){% elif selected_db == 'PostgreSQL' %}Idle in Tx (&gt;60s){% elif selected_db == 'MS SQL Server' %}Deadlocks (&Delta;){% else %}Slow Queries (&Delta;){% endif %}
                     </div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: {% if row.slow_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.slow_queries }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: {% if row.slow_queries > 0 %}#925800{% else %}#1e293b{% endif %}; margin-top: 0.2rem;">{{ row.slow_queries }}</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">Buffer Cache Hit</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">{{ row.cache_hit_percent }}%</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #00205B; margin-top: 0.2rem;">{{ row.cache_hit_percent }}%</div>
                 </div>
                 <div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase;">
                         {% if selected_db == 'Oracle' %}Rollbacks (&Delta;){% elif selected_db == 'PostgreSQL' %}Rollbacks / Deadlocks{% elif selected_db == 'MS SQL Server' %}Lock Timeouts (&Delta;){% else %}Aborted Connects{% endif %}
                     </div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: #1e293b; margin-top: 0.2rem;">{{ row.aborted_connections }}</div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #1e293b; margin-top: 0.2rem;">{{ row.aborted_connections }}</div>
                 </div>
             </div>
 
             <div>
                 <div style="display: flex; justify-content: space-between; font-size: 0.74rem; margin-bottom: 0.35rem;">
                     <span style="color: #64748b; font-weight: 700; text-transform: uppercase;">Pool Utilization</span>
-                    <span class="tabular-nums" style="font-weight: 800; color: #00205B;">{{ row.conn_util_pct }}%</span>
+                    <span class="tabular-nums" style="font-weight: 700; color: #00205B;">{{ row.conn_util_pct }}%</span>
                 </div>
                 <div class="bar-track">
                     <div class="bar-fill" style="width: {{ row.conn_util_pct }}%; background: {% if row.conn_util_pct >= 90 %}#dc2626{% elif row.conn_util_pct >= 70 %}#F2A900{% else %}#70B300{% endif %};"></div>
@@ -619,7 +619,7 @@
 
     {% else %}
     <!-- ========================================================== -->
-    <!-- FLEET DATABASE BENTO ROW 1 (Hero + Bar Chart + Sparkline)  -->
+    <!-- DATABASE BENTO ROW 1 (Hero + Bar Chart + Sparkline)  -->
     <!-- ========================================================== -->
     <div class="bento-row-3">
         <!-- Col 1 (3/12): Hero Availability Card + Backup / Outage KPIs -->
@@ -628,14 +628,14 @@
                 <div class="hero-decor-circle"></div>
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                     <div>
-                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.72);">Database Availability</div>
-                        <div style="font-size: 0.75rem; color: rgba(255,255,255,0.65); margin-top: 0.15rem;">Production DB Fleet</div>
+                        <div style="font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.72);">Database Availability</div>
+                        <div style="font-size: 0.75rem; color: rgba(255,255,255,0.68); margin-top: 0.15rem;">Production Databases</div>
                     </div>
                     <span class="status-pill" style="background: #70B300; color: #ffffff;">{{ kpi_sla_compliance }}</span>
                 </div>
 
                 <div style="margin: 1.15rem 0;">
-                    <div class="tabular-nums" style="font-size: 2.3rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.05;">{{ kpi_availability }}</div>
+                    <div class="tabular-nums" style="font-size: 2.2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05;">{{ kpi_availability }}</div>
                     <div style="font-size: 0.75rem; color: rgba(255,255,255,0.82); margin-top: 0.35rem;">
                         <strong style="color: #70B300;">{{ kpi_availability_change }}</strong> vs prior period
                     </div>
@@ -650,14 +650,14 @@
             <div class="mini-kpi-grid">
                 <div class="bento-card" style="padding: 0.95rem 1rem;">
                     <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Backup Pass</div>
-                    <div class="tabular-nums" style="font-size: 1.45rem; font-weight: 800; color: #00205B; margin-top: 0.25rem;">{{ kpi_backup_success }}</div>
+                    <div class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: #00205B; margin-top: 0.25rem;">{{ kpi_backup_success }}</div>
                     <div style="font-size: 0.7rem; color: {% if kpi_backup_failed > 0 %}#b91c1c{% else %}#3f6e00{% endif %}; font-weight: 600; margin-top: 0.15rem;">
                         {% if kpi_backup_failed > 0 %}{{ kpi_backup_failed }} failed{% else %}0 failed runs{% endif %}
                     </div>
                 </div>
                 <div class="bento-card" style="padding: 0.95rem 1rem;">
                     <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Active Outages</div>
-                    <div class="tabular-nums" style="font-size: 1.45rem; font-weight: 800; color: {% if kpi_incidents_open > 0 %}#dc2626{% else %}#00205B{% endif %}; margin-top: 0.25rem;">{{ kpi_incidents_open }}</div>
+                    <div class="tabular-nums" style="font-size: 1.45rem; font-weight: 700; color: {% if kpi_incidents_open > 0 %}#dc2626{% else %}#00205B{% endif %}; margin-top: 0.25rem;">{{ kpi_incidents_open }}</div>
                     <div style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 0.15rem;">{{ kpi_incidents_total }} total logged</div>
                 </div>
             </div>
@@ -667,7 +667,7 @@
         <div class="bento-card bento-col-5">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.65rem; flex-wrap: wrap;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">6-Month Database Reliability</h3>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">6-Month Database Reliability</h3>
                     <div id="dbBarSub" style="font-size: 0.74rem; color: #64748b;">Monthly SLA availability (%)</div>
                 </div>
                 <div class="pill-group">
@@ -693,7 +693,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                     <div>
                         <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Active DB Connections (24h)</div>
-                        <div class="tabular-nums" style="font-size: 1.75rem; font-weight: 800; color: #00205B; margin-top: 0.15rem;">
+                        <div class="tabular-nums" style="font-size: 1.75rem; font-weight: 700; color: #00205B; margin-top: 0.15rem;">
                             {{ db_conn_sparkline.connections }}<span style="font-size: 0.95rem; font-weight: 600; color: #94a3b8;"> / {{ db_conn_sparkline.max_connections }}</span>
                         </div>
                     </div>
@@ -728,7 +728,7 @@
             <div class="bento-card" style="padding: 1rem 1.2rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
                     <div>
-                        <div style="font-size: 0.82rem; font-weight: 800; color: #00205B;">Database Alerts</div>
+                        <div style="font-size: 0.82rem; font-weight: 700; color: #00205B;">Database Alerts</div>
                         <div style="font-size: 0.7rem; color: #64748b;">Click a badge to filter engine</div>
                     </div>
                     <span class="status-pill {% if attention_items %}pill-amber{% else %}pill-green{% endif %}">
@@ -763,13 +763,13 @@
         </div>
     </div>
 
-    <!-- FLEET DATABASE BENTO ROW 2: Downtime Donut + Engine Pool Utilization -->
+    <!-- DATABASE BENTO ROW 2: Downtime Donut + Engine Pool Utilization -->
     <div class="bento-row-3">
         <!-- Left (5/12): Downtime Cause Donut & MTTR -->
         <div class="bento-card bento-col-5">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">Downtime Split &amp; MTTR</h3>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Downtime Split &amp; MTTR</h3>
                     <div style="font-size: 0.74rem; color: #64748b;">Planned vs unplanned database hours ({{ period_display }})</div>
                 </div>
                 <span class="status-pill pill-navy tabular-nums">Avg MTTR: {{ db_incidents_breakdown.avg_mttr_mins }}m</span>
@@ -787,7 +787,7 @@
                         {% endif %}
                     </svg>
                     <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
-                        <div class="tabular-nums" style="font-size: 1.15rem; font-weight: 800; color: #00205B;">{{ db_incidents_breakdown.total_down_hrs }}h</div>
+                        <div class="tabular-nums" style="font-size: 1.15rem; font-weight: 700; color: #00205B;">{{ db_incidents_breakdown.total_down_hrs }}h</div>
                         <div style="font-size: 0.68rem; color: #64748b;">Total Down</div>
                     </div>
                 </div>
@@ -813,7 +813,7 @@
         <div class="bento-card bento-col-7">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">Engine Connection Pool Utilization</h3>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Engine Connection Pool Utilization</h3>
                     <div style="font-size: 0.74rem; color: #64748b;">Active sessions vs max_connections limit (70% warning marker)</div>
                 </div>
                 <a href="{% url 'server_health_list' %}" style="font-size: 0.75rem; font-weight: 700; color: #00205B; text-decoration: none;">Health Telemetry &rarr;</a>
@@ -845,11 +845,11 @@
         </div>
     </div>
 
-    <!-- FLEET DATABASE BENTO ROW 3: Borderless Engine Matrix Table -->
+    <!-- DATABASE BENTO ROW 3: Borderless Engine Matrix Table -->
     <div class="bento-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
             <div>
-                <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #00205B;">Database Engine Performance</h3>
+                <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #00205B;">Database Engine Performance</h3>
                 <div style="font-size: 0.74rem; color: #64748b;">Click any engine to inspect live query contention, SLA breakdown, and server specs</div>
             </div>
         </div>
@@ -928,20 +928,20 @@
 
     <!-- INFRA BENTO ROW 1: Hero Node Card + Node Bar Chart + VM Sparkline & Alerts -->
     <div class="bento-row-3">
-        <!-- Col 1 (3/12): Node Fleet Uptime Hero + Compute/Storage Mini Cards -->
+        <!-- Col 1 (3/12): Node Uptime Hero + Compute/Storage Mini Cards -->
         <div class="bento-col-3">
             <div class="hero-navy-card" style="flex: 1;">
                 <div class="hero-decor-circle"></div>
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                     <div>
-                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.72);">Node Fleet Uptime</div>
-                        <div style="font-size: 0.75rem; color: rgba(255,255,255,0.65); margin-top: 0.15rem;">{{ kpi_compute_subtext|default:"OLKVM & Proxmox" }}</div>
+                        <div style="font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.72);">Node Uptime</div>
+                        <div style="font-size: 0.75rem; color: rgba(255,255,255,0.68); margin-top: 0.15rem;">{{ kpi_compute_subtext|default:"OLKVM & Proxmox" }}</div>
                     </div>
                     <span class="status-pill" style="background: #70B300; color: #ffffff;">{{ kpi_nodes_healthy }}</span>
                 </div>
 
                 <div style="margin: 1.15rem 0;">
-                    <div class="tabular-nums" style="font-size: 2.3rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.05;">{{ kpi_node_uptime }}</div>
+                    <div class="tabular-nums" style="font-size: 2.2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05;">{{ kpi_node_uptime }}</div>
                     <div style="font-size: 0.75rem; color: rgba(255,255,255,0.82); margin-top: 0.35rem;">Monthly hypervisor &amp; cluster average</div>
                 </div>
 
@@ -954,12 +954,12 @@
             <div class="mini-kpi-grid">
                 <div class="bento-card" style="padding: 0.95rem 1rem;">
                     <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Cluster Memory</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: #00205B; margin-top: 0.25rem;">{{ kpi_total_ram_gb }} <span style="font-size: 0.8rem; color: #94a3b8;">GB</span></div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #00205B; margin-top: 0.25rem;">{{ kpi_total_ram_gb }} <span style="font-size: 0.8rem; color: #94a3b8;">GB</span></div>
                     <div class="tabular-nums" style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 0.15rem;">{{ kpi_used_ram_gb }} GB in use</div>
                 </div>
                 <div class="bento-card" style="padding: 0.95rem 1rem;">
                     <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Node Storage</div>
-                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: #00205B; margin-top: 0.25rem;">{{ kpi_total_storage_gb }} <span style="font-size: 0.8rem; color: #94a3b8;">GB</span></div>
+                    <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 700; color: #00205B; margin-top: 0.25rem;">{{ kpi_total_storage_gb }} <span style="font-size: 0.8rem; color: #94a3b8;">GB</span></div>
                     <div class="tabular-nums" style="font-size: 0.7rem; color: #64748b; font-weight: 600; margin-top: 0.15rem;">{{ kpi_storage_used_pct }}% utilized</div>
                 </div>
             </div>
@@ -969,7 +969,7 @@
         <div class="bento-card bento-col-5">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.65rem; flex-wrap: wrap;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">Hypervisor Uptime &amp; Load Trend</h3>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor Uptime &amp; Load Trend</h3>
                     <div id="nodeBarSub" style="font-size: 0.74rem; color: #64748b;">6-Month hypervisor availability (%)</div>
                 </div>
                 <div class="pill-group">
@@ -989,13 +989,13 @@
             </div>
         </div>
 
-        <!-- Col 3 (4/12): Guest VM Fleet Load Sparkline + Node Alerts -->
+        <!-- Col 3 (4/12): Guest Virtual Machines Sparkline + Node Alerts -->
         <div class="bento-col-4">
             <div class="bento-card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                     <div>
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Guest VM Fleet Summary</div>
-                        <div style="font-size: 1.35rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">{{ guest_vm_kpis.vms_healthy_display }}</div>
+                        <div style="font-size: 0.7rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">Guest Virtual Machines</div>
+                        <div style="font-size: 0.96rem; font-weight: 600; color: #00205B; margin-top: 0.3rem; line-height: 1.35;">{{ guest_vm_kpis.vms_healthy_display }}</div>
                     </div>
                     <span class="status-pill pill-navy tabular-nums">RAM {{ guest_vm_kpis.fleet_avg_mem }}</span>
                 </div>
@@ -1032,7 +1032,7 @@
             <!-- Strictly Infrastructure Alerts -->
             <div class="bento-card" style="padding: 1rem 1.2rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-                    <div style="font-size: 0.82rem; font-weight: 800; color: #00205B;">Node &amp; Cluster Alerts</div>
+                    <div style="font-size: 0.82rem; font-weight: 700; color: #00205B;">Node &amp; Cluster Alerts</div>
                     <span class="status-pill {% if node_attention_items %}pill-red{% else %}pill-green{% endif %}">
                         {% if node_attention_items %}{{ node_attention_items|length }} Active{% else %}Normal{% endif %}
                     </span>
@@ -1054,7 +1054,7 @@
         <div class="bento-card bento-col-6">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">Hypervisor &amp; Ceph DR Storage</h3>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor &amp; Ceph DR Storage</h3>
                     <div style="font-size: 0.74rem; color: #64748b;">Host memory &amp; Ceph DR pool utilization (80% threshold marker)</div>
                 </div>
                 {% if ceph_dr_summary %}
@@ -1110,7 +1110,7 @@
         <div class="bento-card bento-col-6">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #00205B;">Top Resource Consumers (Guest VMs)</h3>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Top Resource Consumers (Guest VMs)</h3>
                     <div style="font-size: 0.74rem; color: #64748b;">Highest peak RAM / CPU utilization across monitored VMs</div>
                 </div>
                 <a href="{% url 'server_health_list' %}?tab=vms" style="font-size: 0.75rem; font-weight: 700; color: #00205B; text-decoration: none;">All VMs &rarr;</a>
@@ -1141,7 +1141,7 @@
     <div class="bento-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; flex-wrap: wrap; gap: 0.75rem;">
             <div>
-                <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #00205B;">Infrastructure Inventory &amp; Utilization</h3>
+                <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #00205B;">Infrastructure Inventory &amp; Utilization</h3>
                 <div style="font-size: 0.74rem; color: #64748b;">Switch between live Guest Virtual Machines and Host Hypervisor capacity records</div>
             </div>
             <div class="pill-group">
@@ -1289,7 +1289,7 @@
 
 {% if not can_view_db_dashboard and not can_view_infra_dashboard %}
 <div class="bento-card" style="text-align: center; padding: 3rem;">
-    <h3 style="font-size: 1.25rem; font-weight: 800; color: #00205B; margin-bottom: 0.5rem;">Access Restricted</h3>
+    <h3 style="font-size: 1.25rem; font-weight: 700; color: #00205B; margin-bottom: 0.5rem;">Access Restricted</h3>
     <p style="color: #64748b; font-size: 0.9rem;">Your account does not currently have permissions to view operational dashboards.</p>
 </div>
 {% endif %}
@@ -1304,7 +1304,7 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                 </div>
                 <div>
-                    <h3 style="margin: 0; color: #ffffff; font-size: 1.05rem; font-weight: 800;">Generate Performance Report</h3>
+                    <h3 style="margin: 0; color: #ffffff; font-size: 1.05rem; font-weight: 700;">Generate Performance Report</h3>
                     <p style="margin: 0.15rem 0 0 0; color: rgba(255, 255, 255, 0.75); font-size: 0.75rem;">DIMS Database telemetry publication, SLAs &amp; operational metrics</p>
                 </div>
             </div>
@@ -1323,11 +1323,11 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 0.8rem 1rem;">
                 <div>
                     <span style="font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Reporting Period</span>
-                    <div style="font-size: 0.88rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">{{ period_display|default:reporting_month }}</div>
+                    <div style="font-size: 0.88rem; font-weight: 700; color: #00205B; margin-top: 0.2rem;">{{ period_display|default:reporting_month }}</div>
                 </div>
                 <div style="border-left: 1px solid #e2e8f0; padding-left: 0.85rem;">
                     <span style="font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Database Scope</span>
-                    <div style="font-size: 0.88rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">{{ selected_db }}</div>
+                    <div style="font-size: 0.88rem; font-weight: 700; color: #00205B; margin-top: 0.2rem;">{{ selected_db }}</div>
                 </div>
             </div>
 
@@ -1360,7 +1360,7 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
                 </div>
                 <div>
-                    <h3 style="margin: 0; color: #ffffff; font-size: 1.05rem; font-weight: 800;">Generate Node Performance &amp; SLA Report</h3>
+                    <h3 style="margin: 0; color: #ffffff; font-size: 1.05rem; font-weight: 700;">Generate Node Performance &amp; SLA Report</h3>
                     <p style="margin: 0.15rem 0 0 0; color: rgba(255, 255, 255, 0.75); font-size: 0.75rem;">DIMS Hypervisor, Ceph &amp; Guest VM telemetry report</p>
                 </div>
             </div>
@@ -1379,11 +1379,11 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 0.8rem 1rem;">
                 <div>
                     <span style="font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Reporting Period</span>
-                    <div style="font-size: 0.88rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">{{ node_period_display|default:node_reporting_month }}</div>
+                    <div style="font-size: 0.88rem; font-weight: 700; color: #00205B; margin-top: 0.2rem;">{{ node_period_display|default:node_reporting_month }}</div>
                 </div>
                 <div style="border-left: 1px solid #e2e8f0; padding-left: 0.85rem;">
                     <span style="font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Node Scope</span>
-                    <div style="font-size: 0.88rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">{{ selected_node }}</div>
+                    <div style="font-size: 0.88rem; font-weight: 700; color: #00205B; margin-top: 0.2rem;">{{ selected_node }}</div>
                 </div>
             </div>
 
