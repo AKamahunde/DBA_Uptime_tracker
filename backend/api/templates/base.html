@@ -140,6 +140,7 @@
             transform: translateY(-50%);
             background: #00205B;
             color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.22);
             font-size: 0.76rem;
             font-weight: 600;
             padding: 0.36rem 0.72rem;
@@ -929,9 +930,10 @@
                     const labelText = labelEl.textContent.trim();
                     if (labelText) {
                         link.setAttribute('data-label', labelText);
-                        if (!link.getAttribute('title')) {
-                            link.setAttribute('title', labelText);
+                        if (!link.getAttribute('aria-label')) {
+                            link.setAttribute('aria-label', labelText);
                         }
+                        link.removeAttribute('title');
                     }
                 }
                 const linkPath = new URL(link.href, window.location.origin).pathname;
