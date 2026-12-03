@@ -4998,13 +4998,28 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off' and vm.get('has_data')],
         key=lambda vm: float(vm.get('memory_percent', 0) or 0),
         reverse=True,
-    )[:8]
-    vm_palette = ['#dc2626', '#ea580c', '#F2A900', '#1d4ed8', '#0891b2', '#70B300', '#7c3aed', '#00205B']
+    )[:10]
+    vm_palette = ['#dc2626', '#ea580c', '#F2A900', '#1d4ed8', '#0891b2', '#70B300', '#7c3aed', '#00205B', '#be185d', '#0f766e']
     if active_vms_for_bars:
         vm_label_map = {
             'nickledbdrclone': 'drclon',
             'nickledbdr': 'nkdbdr',
-            'nicklemysql': 'nkmysql',
+            'nicklemysql': 'nkmysq',
+            'nickleappnew': 'nkapp',
+            'nickletest': 'nktest',
+            'nickledb': 'nkdb',
+            'nmsdatawarehouse': 'NMSDW',
+            'prometheusgrafana': 'promgf',
+            'nacmaster': 'NAC',
+            'nacslave': 'nacsla',
+            'riskregister': 'RISK',
+            'proxysvr': 'PROXY',
+            'insightidr-honeypot-collector': 'honeyp',
+            'pentanasvr': 'pentan',
+            'siemcollector': 'SIEM',
+            'orchestrator': 'ORCH',
+            'dhcp-svr': 'dhcp',
+            'vdesk1': 'vdesk1',
             'ccisprod_db': 'ccisdb',
             'ccis-vm': 'ccisvm',
             'monitoringvm': 'monit',
@@ -5024,13 +5039,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         vm_legend_names = [(vm.get('short_name') or vm.get('display_name') or 'VM').replace('databasevm (nickledbnew)', 'databasevm') for vm in active_vms_for_bars]
         vm_bar_colors = [vm_palette[i % len(vm_palette)] for i in range(len(active_vms_for_bars))]
     else:
-        vm_bar_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes[:8]]
-        vm_bar_labels = [f"{n.get('display_name', n.get('node_name', 'Node'))} RAM" for n in active_nodes[:8]]
-        vm_short_labels = [(n.get('display_name') or n.get('node_name') or 'Node')[:6] for n in active_nodes[:8]]
-        vm_legend_names = [n.get('display_name') or n.get('node_name') or 'Node' for n in active_nodes[:8]]
-        vm_bar_colors = [vm_palette[i % len(vm_palette)] for i in range(len(active_nodes[:8]))]
+        vm_bar_vals = [float(n.get('memory_percent', 0) or 0) for n in active_nodes[:10]]
+        vm_bar_labels = [f"{n.get('display_name', n.get('node_name', 'Node'))} RAM" for n in active_nodes[:10]]
+        vm_short_labels = [(n.get('display_name') or n.get('node_name') or 'Node')[:6] for n in active_nodes[:10]]
+        vm_legend_names = [n.get('display_name') or n.get('node_name') or 'Node' for n in active_nodes[:10]]
+        vm_bar_colors = [vm_palette[i % len(vm_palette)] for i in range(len(active_nodes[:10]))]
     vm_fleet_sparkline = _build_sparkline_geometry(
-        vm_bar_vals, width=320, height=92, labels=vm_bar_labels, short_labels=vm_short_labels, legend_names=vm_legend_names, bar_colors=vm_bar_colors, unit="%", max_bars=8
+        vm_bar_vals, width=440, height=130, labels=vm_bar_labels, short_labels=vm_short_labels, legend_names=vm_legend_names, bar_colors=vm_bar_colors, unit="%", max_bars=10
     )
 
     return {
