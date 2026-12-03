@@ -125,17 +125,17 @@ DBTRAC utilizes a decoupled, multi-tiered architecture that separates telemetry 
 ```mermaid
 flowchart TD
     subgraph TELEMETRY_TIER["Tier 1: Telemetry & Host Infrastructure"]
-        O1["Oracle DB Host (nmsinfra)"] --> NE1["Node Exporter :9100"]
-        O2["Oracle EBS Host (nmsebs)"] --> NE2["Node Exporter :9100"]
-        P1["Proxmox pvenode1"] --> NE3["Node Exporter :9100"]
-        P2["Proxmox pvenode2"] --> NE4["Node Exporter :9100"]
-        P3["Proxmox pvenode3"] --> NE5["Node Exporter :9100"]
+        O1["Oracle DB Host (nmsinfra)\n192.168.30.26:9100"] --> NE1["node_exporter (:9100)"]
+        O2["Oracle EBS Host (nmsebs)\n192.168.30.25:9100"] --> NE2["node_exporter (:9100)"]
+        P1["Proxmox Prod Cluster\n(pvenode1, pvenode2, pvenode3)"] --> PVE_PROD["pve_exporter (10.10.17.34)"]
+        PDR["Proxmox DR Cluster\n(nmspvedr01 + 7 DR VMs)"] --> PVE_DR["pve_exporter (192.168.81.51)"]
+        CEPH["Ceph DR Storage\n(nmspvedrcluster)"] --> CEPH_EXP["ceph-dr (:9283)"]
         DB_CRON["Local Cron/SQL Agents"]
     end
 
     subgraph COLLECTION_TIER["Tier 2: Collection & Scraping Layer"]
-        PROM["Central Prometheus Server (9090)"]
-        NE1 & NE2 & NE3 & NE4 & NE5 --> PROM
+        PROM["Central Prometheus Server\n(grafana.nms.go.ug:9090)"]
+        NE1 & NE2 & PVE_PROD & PVE_DR & CEPH_EXP --> PROM
     end
 
     subgraph INGESTION_TIER["Tier 3: Ingestion & API Gateway"]
@@ -460,6 +460,34 @@ Prometheus scrapes Node Exporters across hypervisors on port 9100 as well as Pro
 
 * **Dynamic `node_exporter` Discovery (`discover_node_exporter_nodes()`):** Queries `node_uname_info` and `node_memory_MemTotal_bytes` to automatically pick up any newly added `node_exporter` targets while preserving friendly metadata for known OLKVM hosts (`nmsinfra.nms.go.ug`, `nmsebs.nms.go.ug`) and deduplicating Proxmox hosts / `localhost`.
 * **Dynamic Proxmox Cluster & Storage Discovery (`discover_proxmox_nodes()`):** Queries `pve_up` and `pve_cpu_usage_ratio` across Prod (`10.10.17.34`) and DR (`192.168.81.51`) clusters to automatically detect newly added cluster nodes, guest VMs (`fetch_proxmox_vms_from_prometheus()`), and Ceph DR cluster health (`fetch_ceph_dr_from_prometheus()`). In `prometheus_node_agent.py`, Proxmox storage pools are also discovered dynamically via `pve_disk_size_bytes`.
+
+```mermaid
+flowchart TB
+    subgraph OLKVM_SRC["OLKVM Cluster — job='node' (:9100 node_exporter)"]
+        N_INFRA["nmsinfra.nms.go.ug\n192.168.30.26:9100\nOracle DB (/u01, /nmsddbkp, /)"]
+        N_EBS["nmsebs.nms.go.ug\n192.168.30.25:9100\nOracle EBS App (/stagearea, /nmsddbkp, /)"]
+    end
+
+    subgraph PVE_PROD_SRC["Proxmox Prod — job='proxmox' (10.10.17.34 pve_exporter)"]
+        P_N1["pvenode1\nqemu/102 (tomcatvm)\nVMSAN + local-lvm + local"]
+        P_N2["pvenode2\nqemu/100 (jumphostvm)\nqemu/101 (monitoringvm)"]
+        P_N3["pvenode3\nqemu/103 (databasevm / MySQL / Pentana)"]
+    end
+
+    subgraph PVE_DR_SRC["Proxmox DR & Ceph DR — (192.168.81.51 pve_exporter + :9283 ceph-dr)"]
+        P_DR["nmspvedr01 (module='dr')\nPBS, ebstest, FREEPBX, test-odkx,\nnickledbdr, nickledbdrclone, nicklemysql"]
+        C_DR["ceph-dr (192.168.81.51:9283)\nnmspvedrcluster (OSDs, MONs, Raw/HDD/SSD Pools)"]
+    end
+
+    subgraph PROM_HUB["Prometheus Hub & ETL Sync"]
+        PROM_SRV["Prometheus Server\ngrafana.nms.go.ug:9090"]
+        ETL_CMD["sync_all_nodes_from_prometheus()\n& prometheus_node_agent.py"]
+    end
+
+    N_INFRA & N_EBS & P_N1 & P_N2 & P_N3 & P_DR & C_DR -->|"Scraped Metrics"| PROM_SRV
+    PROM_SRV -->|"PromQL (/api/v1/query)\n+ Auto-Discovery"| ETL_CMD
+    ETL_CMD -->|"Host, VM, Ceph DR & Capacity"| DB_OUT[("ServerHealth & CapacityPlanning")]
+```
 
 ```mermaid
 sequenceDiagram
