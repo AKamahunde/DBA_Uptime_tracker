@@ -516,7 +516,7 @@
             <div class="bento-card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
                     <div>
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Active DB Connections (24h)</div>
+                        <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Active DB Connections</div>
                         <div class="tabular-nums" style="font-size: 1.75rem; font-weight: 700; color: #00205B; margin-top: 0.15rem;">
                             {{ db_conn_sparkline.connections }}<span style="font-size: 0.95rem; font-weight: 600; color: #94a3b8;"> / {{ db_conn_sparkline.max_connections }}</span>
                         </div>
@@ -559,16 +559,16 @@
 
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: {% if attention_items %}0.65rem{% else %}0{% endif %};">
                     <div style="display: flex; align-items: center;">
-                        <a href="?database_select=Oracle&month={{ reporting_month }}&tab=databases" class="engine-pulse-link" style="background: #00205B;" title="Scope Oracle">ORA</a>
-                        <a href="?database_select=MySQL&month={{ reporting_month }}&tab=databases" class="engine-pulse-link" style="background: #70B300;" title="Scope MySQL">MY</a>
-                        <a href="?database_select=PostgreSQL&month={{ reporting_month }}&tab=databases" class="engine-pulse-link" style="background: #1d4ed8;" title="Scope PostgreSQL">PG</a>
-                        <a href="?database_select=MS SQL Server&month={{ reporting_month }}&tab=databases" class="engine-pulse-link" style="background: #F2A900; color: #00205B;" title="Scope MS SQL Server">MS</a>
+                        <a href="?database_select=Oracle&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('Oracle');" class="engine-pulse-link" style="background: #00205B;" title="Scope Oracle">ORA</a>
+                        <a href="?database_select=MySQL&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('MySQL');" class="engine-pulse-link" style="background: #70B300;" title="Scope MySQL">MY</a>
+                        <a href="?database_select=PostgreSQL&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('PostgreSQL');" class="engine-pulse-link" style="background: #1d4ed8;" title="Scope PostgreSQL">PG</a>
+                        <a href="?database_select=MS SQL Server&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('MS SQL Server');" class="engine-pulse-link" style="background: #F2A900; color: #00205B;" title="Scope MS SQL Server">MS</a>
                     </div>
                     <div style="text-align: right; font-size: 0.72rem;">
                         {% if attention_items %}
                             <strong style="color: #925800;">Action Required</strong>
                         {% else %}
-                            <strong style="color: #3f6e00;">All 4 Engines Normal</strong>
+                            <strong style="color: #3f6e00;">{% if selected_db == 'All Databases' %}All 4 Engines Normal{% else %}{{ selected_db }} Normal{% endif %}</strong>
                         {% endif %}
                     </div>
                 </div>
@@ -596,7 +596,7 @@
                         <span class="dot {% if row.health_status == 'HEALTHY' %}dot-green{% elif row.health_status == 'WARNING' %}dot-amber{% else %}dot-red{% endif %}"></span>
                         {% if row.health_status == 'HEALTHY' %}Healthy{% elif row.health_status == 'WARNING' %}Warning{% else %}Outage{% endif %}
                     </span>
-                    <a href="?database_select=All Databases&month={{ reporting_month }}&tab=databases" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&larr; All Databases</a>
+                    <a href="?database_select=All Databases&month={{ reporting_month }}&period_mode={{ period_mode|urlencode }}&start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&tab=databases" onclick="return goDbScope('All Databases');" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&larr; All Databases</a>
                 </div>
             </div>
 
@@ -891,7 +891,7 @@
                 </thead>
                 <tbody>
                     {% for item in dashboard_data %}
-                    <tr onclick="window.location.href='?database_select={{ item.database|urlencode }}&month={{ reporting_month }}&tab=databases';" style="cursor: pointer;">
+                    <tr onclick="goDbScope('{{ item.database|escapejs }}');" style="cursor: pointer;">
                         <td>
                             <div style="display: flex; align-items: center; gap: 0.65rem;">
                                 <span class="monogram" style="background: {% if item.database == 'Oracle' %}#00205B{% elif item.database == 'MySQL' %}#70B300{% elif item.database == 'PostgreSQL' %}#1d4ed8{% else %}#F2A900; color: #00205B{% endif %};">
@@ -1628,12 +1628,24 @@
             if (monthIn && monthIn.value) url.searchParams.set(`${prefix}month`, monthIn.value);
             url.searchParams.delete(`${prefix}start_date`);
             url.searchParams.delete(`${prefix}end_date`);
-        } else {
+        } else if (mode === 'custom') {
             if (monthIn && monthIn.value) url.searchParams.set(`${prefix}month`, monthIn.value);
             if (startIn && startIn.value) url.searchParams.set(`${prefix}start_date`, startIn.value);
             if (endIn && endIn.value) url.searchParams.set(`${prefix}end_date`, endIn.value);
+        } else {
+            if (monthIn && monthIn.value) url.searchParams.set(`${prefix}month`, monthIn.value);
+            url.searchParams.delete(`${prefix}start_date`);
+            url.searchParams.delete(`${prefix}end_date`);
         }
         return url.pathname + '?' + url.searchParams.toString();
+    }
+
+    function goDbScope(dbName) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('database_select', dbName);
+        url.searchParams.set('tab', 'databases');
+        window.location.href = url.pathname + '?' + url.searchParams.toString();
+        return false;
     }
 
     function handlePeriodModeChange(selectEl, isNodeSection) {

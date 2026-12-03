@@ -479,24 +479,37 @@ def _get_dashboard_data(reporting_month, start_date=None, end_date=None):
         target_pct = float(sla_config_record.sla_percent) if (sla_config_record and sla_config_record.sla_percent) else 99.95
 
         try:
+            sh_base = ServerHealth.objects.filter(date__range=(start_date, end_date))
             latest_sh = (
-                ServerHealth.objects.filter(database__icontains=db_type, max_connections__gt=0)
+                sh_base.filter(database__icontains=db_type, max_connections__gt=0)
                 .order_by('-date', '-updated_at', '-id')
                 .first()
             )
             if not latest_sh:
-                latest_sh = ServerHealth.objects.filter(database__icontains=db_type).order_by('-date', '-updated_at', '-id').first()
+                latest_sh = sh_base.filter(database__icontains=db_type).order_by('-date', '-updated_at', '-id').first()
             if not latest_sh and db_type == 'MySQL':
-                latest_sh = ServerHealth.objects.filter(server__icontains='nickledb').order_by('-date', '-updated_at', '-id').first()
+                latest_sh = sh_base.filter(server__icontains='nickledb').order_by('-date', '-updated_at', '-id').first()
+            if not latest_sh:
+                sh_hist = ServerHealth.objects.filter(date__lte=end_date)
+                latest_sh = (
+                    sh_hist.filter(database__icontains=db_type, max_connections__gt=0)
+                    .order_by('-date', '-updated_at', '-id')
+                    .first()
+                )
+                if not latest_sh:
+                    latest_sh = sh_hist.filter(database__icontains=db_type).order_by('-date', '-updated_at', '-id').first()
+                if not latest_sh and db_type == 'MySQL':
+                    latest_sh = sh_hist.filter(server__icontains='nickledb').order_by('-date', '-updated_at', '-id').first()
         except Exception:
             try:
-                latest_sh = ServerHealth.objects.defer(
+                sh_hist = ServerHealth.objects.defer(
                     'max_connections', 'blocked_queries', 'long_running_queries', 'cache_hit_percent', 'aborted_connections'
-                ).filter(database__icontains=db_type).order_by('-date', '-updated_at', '-id').first()
+                ).filter(date__lte=end_date)
+                latest_sh = sh_hist.filter(database__icontains=db_type, date__range=(start_date, end_date)).order_by('-date', '-updated_at', '-id').first()
+                if not latest_sh:
+                    latest_sh = sh_hist.filter(database__icontains=db_type).order_by('-date', '-updated_at', '-id').first()
                 if not latest_sh and db_type == 'MySQL':
-                    latest_sh = ServerHealth.objects.defer(
-                        'max_connections', 'blocked_queries', 'long_running_queries', 'cache_hit_percent', 'aborted_connections'
-                    ).filter(server__icontains='nickledb').order_by('-date', '-updated_at', '-id').first()
+                    latest_sh = sh_hist.filter(server__icontains='nickledb').order_by('-date', '-updated_at', '-id').first()
             except Exception:
                 latest_sh = None
 
@@ -1057,13 +1070,16 @@ def dashboard(request):
                 met_count += 1
     kpi_sla_compliance = f"{met_count}/{total_count} Met" if total_count > 0 else "N/A"
     
-    # 3. Incidents
+    # 3. Incidents (Database scope + reporting period)
     incidents_qs = IncidentRegister.objects.filter(
+        category='Database',
         date__range=(start_date, end_date)
-    )
+    ).exclude(database='Infrastructure')
     open_incidents_qs = IncidentRegister.objects.filter(
-        status__in=['Open', 'In Progress']
-    )
+        category='Database',
+        status__in=['Open', 'In Progress'],
+        date__lte=end_date
+    ).exclude(database='Infrastructure')
     if selected_db != 'All Databases':
         incidents_qs = incidents_qs.filter(database__iexact=selected_db)
         open_incidents_qs = open_incidents_qs.filter(database__iexact=selected_db)
@@ -1238,7 +1254,8 @@ def dashboard(request):
     # Open incidents (Database scope only)
     active_incidents = IncidentRegister.objects.filter(
         status__in=['Open', 'In Progress'],
-        category='Database'
+        category='Database',
+        date__lte=end_date
     ).exclude(database='Infrastructure').order_by('-created_at')
     if selected_db != 'All Databases':
         active_incidents = active_incidents.filter(database__iexact=selected_db)
@@ -1310,7 +1327,7 @@ def dashboard(request):
     # 8. Combined Recent Activity
     activities = []
     # Backups
-    recent_backups = BackupRecovery.objects.all().order_by('-date', '-created_at')
+    recent_backups = BackupRecovery.objects.filter(date__lte=end_date).order_by('-date', '-created_at')
     if selected_db != 'All Databases':
         recent_backups = recent_backups.filter(database__iexact=selected_db)
     recent_backups = recent_backups[:8]
@@ -1327,7 +1344,8 @@ def dashboard(request):
         })
     # Incidents (Database scope only)
     recent_incidents = IncidentRegister.objects.filter(
-        category='Database'
+        category='Database',
+        date__lte=end_date
     ).exclude(database='Infrastructure').order_by('-created_at')
     if selected_db != 'All Databases':
         recent_incidents = recent_incidents.filter(database__iexact=selected_db)
@@ -1344,7 +1362,7 @@ def dashboard(request):
             'status_class': 'danger' if r.status in ['Open', 'In Progress'] else 'success'
         })
     # Replication
-    recent_rep = ReplicationMonitor.objects.all().order_by('-date', '-created_at')
+    recent_rep = ReplicationMonitor.objects.filter(date__lte=end_date).order_by('-date', '-created_at')
     if selected_db != 'All Databases':
         recent_rep = recent_rep.filter(database__iexact=selected_db)
     recent_rep = recent_rep[:8]
@@ -1407,15 +1425,15 @@ def dashboard(request):
     conn_qs = ServerHealth.objects.filter(
         database__in=db_engines,
         date__range=(start_date, end_date),
-    ).order_by('created_at')
+    ).order_by('-date', '-created_at')
     if selected_db != 'All Databases':
         conn_qs = conn_qs.filter(database__iexact=selected_db)
-    conn_samples = list(conn_qs.values_list('connections', 'max_connections')[:40])
+    conn_samples = list(reversed(list(conn_qs.values_list('connections', 'max_connections')[:16])))
     if not conn_samples:
         fallback_qs = ServerHealth.objects.filter(
             database__in=db_engines,
             date__lte=end_date,
-        ).order_by('-created_at')
+        ).order_by('-date', '-created_at')
         if selected_db != 'All Databases':
             fallback_qs = fallback_qs.filter(database__iexact=selected_db)
         conn_samples = list(reversed(list(fallback_qs.values_list('connections', 'max_connections')[:16])))
@@ -1483,7 +1501,8 @@ def dashboard(request):
         'db_trend_series_json': db_trend_series_json,
         'db_conn_sparkline': db_conn_sparkline,
         'db_incidents_breakdown': db_incidents_breakdown,
-        'dashboard_data': dashboard_data,
+        'dashboard_data': filtered_dashboard_data,
+        'all_dashboard_data': dashboard_data,
         'database_detail': database_detail,
         'selected_db': selected_db,
         'reporting_month': reporting_month.strftime('%Y-%m'),
@@ -2377,23 +2396,37 @@ def incident_reclassify_maintenance(request, pk):
     maint_start = incident.start if incident.start else timezone.now()
     maint_end = incident.end if incident.end else maint_start
 
-    # Create/update the MaintenanceRegister entry
-    maint, created = MaintenanceRegister.objects.update_or_create(
-        change_id=ticket_ref,
-        defaults={
-            'database': incident.database,
-            'system': incident.system,
-            'date': maint_date,
-            'activity': f"Scheduled Maintenance (Transferred from Incident {ticket_ref}): {incident.root_cause or 'Approved RFC'}",
-            'start': maint_start,
-            'end': maint_end,
-            'risk': 'Medium',
-            'rollback_plan': 'Awaiting DBA input.',
-            'approved_by': '',
-            'success': True if incident.status in ['Resolved', 'Closed'] else False,
-            'created_by': request.user
-        }
-    )
+    # Create/update the MaintenanceRegister entry with a standardized Change ID
+    from .models import generate_change_id
+    existing_maint = MaintenanceRegister.objects.filter(
+        activity__icontains=f"Transferred from Incident {ticket_ref}"
+    ).first() or MaintenanceRegister.objects.filter(change_id=ticket_ref).first()
+
+    maint_defaults = {
+        'database': incident.database,
+        'category': incident.category,
+        'node_name': incident.node_name,
+        'system': incident.system,
+        'date': maint_date,
+        'activity': f"Scheduled Maintenance (Transferred from Incident {ticket_ref}): {incident.root_cause or 'Approved RFC'}",
+        'start': maint_start,
+        'end': maint_end,
+        'risk': 'Medium',
+        'rollback_plan': 'Awaiting DBA input.',
+        'approved_by': '',
+        'success': True if incident.status in ['Resolved', 'Closed'] else False,
+        'created_by': request.user
+    }
+    if existing_maint:
+        for k, v in maint_defaults.items():
+            setattr(existing_maint, k, v)
+        existing_maint.save()
+        maint = existing_maint
+    else:
+        maint = MaintenanceRegister.objects.create(
+            change_id=generate_change_id(category=incident.category, dt=maint_start),
+            **maint_defaults
+        )
 
     MaintenanceChangeLog.objects.create(
         maintenance=maint,
@@ -2934,13 +2967,20 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
     def _safe_sh_first(q_obj, prefer_prometheus=False):
         for use_defer in (False, True):
             try:
-                qs = ServerHealth.objects.defer('max_connections') if use_defer else ServerHealth.objects
-                qs = qs.filter(q_obj)
-                if prefer_prometheus:
-                    prom = qs.filter(entered_by='Prometheus').order_by('-date', '-updated_at', '-id').first()
-                    if prom:
-                        return prom
-                return qs.order_by('-date', '-updated_at', '-id').first()
+                base_qs = ServerHealth.objects.defer('max_connections') if use_defer else ServerHealth.objects
+                # First try exact selected window [start_of_month, next_month), then <= window end (never future dates)
+                for win_qs in (
+                    base_qs.filter(q_obj, date__gte=start_of_month, date__lt=next_month),
+                    base_qs.filter(q_obj, date__lt=next_month),
+                ):
+                    if prefer_prometheus:
+                        prom = win_qs.filter(entered_by='Prometheus').order_by('-date', '-updated_at', '-id').first()
+                        if prom:
+                            return prom
+                    rec_found = win_qs.order_by('-date', '-updated_at', '-id').first()
+                    if rec_found:
+                        return rec_found
+                return None
             except Exception:
                 continue
         return None
@@ -3114,10 +3154,16 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
         })
 
     # Discover any additional unique guest VMs recorded in ServerHealth
+    dyn_base_q = Q(entered_by='Script') | ~Q(server__iregex=r'^(pvenode|nmspvedr|ceph-dr|infra|ebs|olkvm|proxmox)')
     dynamic_vm_recs = (
-        ServerHealth.objects.filter(Q(entered_by='Script') | ~Q(server__iregex=r'^(pvenode|nmspvedr|ceph-dr|infra|ebs|olkvm|proxmox)'))
+        ServerHealth.objects.filter(dyn_base_q, date__gte=start_of_month, date__lt=next_month)
         .order_by('-date', '-updated_at', '-id')
     )
+    if not dynamic_vm_recs.exists():
+        dynamic_vm_recs = (
+            ServerHealth.objects.filter(dyn_base_q, date__lt=next_month)
+            .order_by('-date', '-updated_at', '-id')
+        )
     seen_dynamic = set()
     for d_rec in dynamic_vm_recs:
         s_low = (d_rec.server or '').lower()
@@ -3496,13 +3542,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             latest_rec = ServerHealth.objects.filter(nd['filter_q'], date__gte=start_of_month, date__lt=next_month).order_by('-date', '-updated_at').first()
         if not latest_rec:
             latest_rec = (
-                ServerHealth.objects.filter(nd['filter_q'])
+                ServerHealth.objects.filter(nd['filter_q'], date__lt=next_month)
                 .filter(Q(entered_by='Prometheus') | Q(disk_1_size_gb__gt=0) | Q(disk_2_size_gb__gt=0))
                 .order_by('-date', '-updated_at')
                 .first()
             )
         if not latest_rec:
-            latest_rec = ServerHealth.objects.filter(nd['filter_q']).order_by('-date', '-updated_at').first()
+            latest_rec = ServerHealth.objects.filter(nd['filter_q'], date__lt=next_month).order_by('-date', '-updated_at').first()
 
         # Monthly average uptime for this specific node across the period starting from the start of the month
         month_node_qs = ServerHealth.objects.filter(
@@ -4374,7 +4420,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     # 9. Ceph DR Cluster Summary (job="ceph-dr", nmspvedrcluster)
     ceph_dr_rec = None
     try:
-        ceph_dr_rec = ServerHealth.objects.filter(server__iexact='ceph-dr').order_by('-date', '-updated_at', '-id').first()
+        ceph_dr_rec = ServerHealth.objects.filter(
+            server__iexact='ceph-dr', date__gte=start_of_month, date__lt=next_month
+        ).order_by('-date', '-updated_at', '-id').first()
+        if not ceph_dr_rec:
+            ceph_dr_rec = ServerHealth.objects.filter(
+                server__iexact='ceph-dr', date__lt=next_month
+            ).order_by('-date', '-updated_at', '-id').first()
     except Exception:
         ceph_dr_rec = None
     ceph_dr_summary = None
@@ -4594,11 +4646,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     # 1. Staging review alerts (Infrastructure scope)
     infra_staging_qs = IncidentStaging.objects.filter(
-        status='Awaiting Review'
+        status='Awaiting Review',
+        created_at__lte=period_end_dt
     ).filter(Q(category='Infrastructure') | Q(database='Infrastructure'))
     if selected_node != 'All Nodes':
         infra_staging_qs = infra_staging_qs.filter(
-            Q(node_name__iexact=selected_node) | Q(system__icontains=selected_node)
+            Q(node_name__iexact=selected_node) | Q(system__icontains=selected_node) |
+            (Q(node_name__in=['nmsinfra', 'nmsebs', 'nmsinfra.nms.go.ug', 'nmsebs.nms.go.ug', 'OLKVM']) if selected_node == 'OLKVM' else Q())
         )
     infra_staging_count = infra_staging_qs.count()
     if infra_staging_count > 0:
@@ -4609,11 +4663,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     # 2. Open / In Progress Incidents (Infrastructure scope)
     infra_active_incidents = IncidentRegister.objects.filter(
-        status__in=['Open', 'In Progress']
+        status__in=['Open', 'In Progress'],
+        date__lt=next_month
     ).filter(Q(category='Infrastructure') | Q(database='Infrastructure')).order_by('-created_at')
     if selected_node != 'All Nodes':
         infra_active_incidents = infra_active_incidents.filter(
-            Q(node_name__iexact=selected_node) | Q(system__icontains=selected_node)
+            Q(node_name__iexact=selected_node) | Q(system__icontains=selected_node) |
+            (Q(node_name__in=['nmsinfra', 'nmsebs', 'nmsinfra.nms.go.ug', 'nmsebs.nms.go.ug', 'OLKVM']) if selected_node == 'OLKVM' else Q())
         )
     for inc in infra_active_incidents:
         inc_target = inc.node_name or inc.system or 'Infrastructure'
@@ -4645,6 +4701,8 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     guest_vm_kpis = vm_fleet_info['kpis']
 
     now_utc = timezone.now()
+    is_live_window = (period_end_dt.date() >= today_dt)
+    ref_utc = now_utc if is_live_window else period_end_dt
     stale_timestamps = []
 
     def _is_fresh_ts(ts, max_hours=24):
@@ -4652,7 +4710,10 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             return True
         if timezone.is_naive(ts):
             ts = timezone.make_aware(ts, timezone.get_current_timezone())
-        if (now_utc - ts).total_seconds() > max_hours * 3600:
+        if not is_live_window:
+            # In historical window views, inspect period-end telemetry rather than suppressing alerts as stale
+            return True
+        if (ref_utc - ts).total_seconds() > max_hours * 3600:
             stale_timestamps.append(ts)
             return False
         return True
@@ -7868,8 +7929,12 @@ def staging_promote_incident(request, pk):
         elif 'LOW' in rc_upper:
             severity = 'Low'
 
+        from .models import generate_incident_ticket
+        ticket_id = generate_incident_ticket(
+            category='Infrastructure' if is_infra else 'Database',
+            dt=staging_item.start
+        )
         if is_infra:
-            ticket_id = f"INC-PROM-{staging_item.start.strftime('%y%m%d-%H%M')}"
             default_impact = 'Awaiting SysAdmin business impact assessment.'
             resolved_by = 'Prometheus / System'
             db_val = 'Infrastructure'
@@ -7881,7 +7946,6 @@ def staging_promote_incident(request, pk):
                 target_node = raw_node
                 target_system = staging_item.system
         else:
-            ticket_id = f"AUTO-SELF-HEAL-{staging_item.start.strftime('%y%m%d-%H%M')}"
             default_impact = 'Awaiting DBA business impact assessment.'
             resolved_by = 'System'
             db_val = staging_item.database
@@ -7966,7 +8030,11 @@ def staging_promote_maintenance(request, pk):
         else:
             target_sys = staging_item.system
 
+        from .models import generate_change_id
+        maint_cat = 'Infrastructure' if is_infra else 'Database'
         initial = {
+            'change_id': generate_change_id(category=maint_cat, dt=staging_item.start),
+            'category': maint_cat,
             'date': staging_item.start.date(),
             'database': 'Infrastructure' if is_infra else staging_item.database,
             'system': target_sys,
