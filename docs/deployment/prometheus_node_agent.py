@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """
-DBTRAC - Prometheus Node-Level Telemetry Agent (OLKVM & Proxmox + 3 Disk Tiers)
-Queries the Prometheus HTTP API (http://grafana.nms.go.ug:9090/api/v1/query) for:
-  - OLKVM Nodes (node_exporter):
-      1. nmsinfra.nms.go.ug (192.168.30.26:9100) - Oracle DB Node
-      2. nmsebs.nms.go.ug (192.168.30.25:9100) - Oracle EBS App Node
-  - Proxmox Cluster Nodes (pve_exporter on 10.10.17.34):
-      3. pvenode1 - tomcatvm & Internal Systems
-      4. pvenode2 - jumphostvm & monitoringvm
-      5. pvenode3 - databasevm (MySQL / Pentana)
+DBTRAC - Prometheus Node-Level Telemetry Agent (Dynamic Discovery + 3 Disk Tiers)
+Automatically discovers all active nodes from Prometheus:
+  1. node_exporter targets (via node_uname_info / node_memory_MemTotal_bytes)
+  2. Proxmox cluster nodes & their storage pools (via pve_up / pve_cpu_usage_ratio / pve_disk_size_bytes)
 and pushes node-level CPU, Memory, Uptime, and 3-Disk breakdown to DBTRAC's
 /api/health/ingest/ endpoint.
+
+Known nodes use friendly metadata from KNOWN_NODE_METADATA (which can be
+extended via the PROMETHEUS_NODE_OVERRIDES JSON env var), while any newly added
+nodes in Prometheus are picked up automatically.
 """
 
 import datetime
@@ -24,46 +23,178 @@ PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL", "http://grafana.nms.go.ug:9090
 INGEST_API_URL = os.environ.get("INGEST_API_URL", "http://192.168.35.38:91/api/health/ingest/")
 API_KEY = os.environ.get("REPLICATION_API_KEY", "uptimetracker_api_9f2c1d8e45x9")
 
-OLKVM_NODES = [
-    {
+# Optional friendly metadata overrides keyed by instance, server/nodename, or pve_node.
+KNOWN_NODE_METADATA = {
+    os.environ.get("PROMETHEUS_NMSINFRA_INSTANCE", "192.168.30.26:9100"): {
         "node_name": "OLKVM",
         "server": "nmsinfra.nms.go.ug",
-        "instance": os.environ.get("PROMETHEUS_NMSINFRA_INSTANCE", "192.168.30.26:9100"),
         "hosted_systems": "Oracle DB (nmsinfra)",
         "database": "Oracle",
     },
-    {
+    "nmsinfra.nms.go.ug": {
+        "node_name": "OLKVM",
+        "server": "nmsinfra.nms.go.ug",
+        "hosted_systems": "Oracle DB (nmsinfra)",
+        "database": "Oracle",
+    },
+    os.environ.get("PROMETHEUS_NMSEBS_INSTANCE", "192.168.30.25:9100"): {
         "node_name": "OLKVM",
         "server": "nmsebs.nms.go.ug",
-        "instance": os.environ.get("PROMETHEUS_NMSEBS_INSTANCE", "192.168.30.25:9100"),
         "hosted_systems": "Oracle EBS App (nmsebs)",
         "database": "Oracle",
     },
-]
-
-PROXMOX_NODES = [
-    {
+    "nmsebs.nms.go.ug": {
+        "node_name": "OLKVM",
+        "server": "nmsebs.nms.go.ug",
+        "hosted_systems": "Oracle EBS App (nmsebs)",
+        "database": "Oracle",
+    },
+    "pvenode1": {
         "node_name": "Proxmox",
         "server": "pvenode1",
-        "pve_node": "pvenode1",
         "hosted_systems": "tomcatvm & Internal Systems",
         "database": "MySQL",
     },
-    {
+    "pvenode2": {
         "node_name": "Proxmox",
         "server": "pvenode2",
-        "pve_node": "pvenode2",
         "hosted_systems": "jumphostvm & monitoringvm",
         "database": "MySQL",
     },
-    {
+    "pvenode3": {
         "node_name": "Proxmox",
         "server": "pvenode3",
-        "pve_node": "pvenode3",
         "hosted_systems": "databasevm (MySQL / Pentana)",
         "database": "MySQL",
     },
-]
+}
+
+_env_overrides = os.environ.get("PROMETHEUS_NODE_OVERRIDES", "").strip()
+if _env_overrides:
+    try:
+        KNOWN_NODE_METADATA.update(json.loads(_env_overrides))
+    except Exception as exc:
+        print(f"[WARN] Invalid PROMETHEUS_NODE_OVERRIDES JSON: {exc}")
+
+
+def _infer_database(text):
+    low = (text or "").lower()
+    if any(k in low for k in ("oracle", "nmsinfra", "nmsebs", "ebs", "olkvm")):
+        return "Oracle"
+    if any(k in low for k in ("postgres", "pg", "ccis", "odk")):
+        return "PostgreSQL"
+    if any(k in low for k in ("mssql", "sqlserver", "pentana", "mkinsight")):
+        return "MS SQL Server"
+    return "MySQL"
+
+
+def _infer_node_name(text, job=""):
+    low = f"{text} {job}".lower()
+    if any(k in low for k in ("olkvm", "kvm", "oracle", "nmsinfra", "nmsebs")):
+        return "OLKVM"
+    return "Proxmox"
+
+
+def _resolve_metadata(keys, default_server, default_hosted, job=""):
+    for key in keys:
+        if key and key in KNOWN_NODE_METADATA:
+            meta = KNOWN_NODE_METADATA[key]
+            return {
+                "node_name": meta.get("node_name") or _infer_node_name(default_server, job),
+                "server": meta.get("server") or default_server,
+                "hosted_systems": meta.get("hosted_systems") or default_hosted,
+                "database": meta.get("database") or _infer_database(f"{default_server} {default_hosted}"),
+            }
+    return {
+        "node_name": _infer_node_name(default_server, job),
+        "server": default_server,
+        "hosted_systems": default_hosted,
+        "database": _infer_database(f"{default_server} {default_hosted} {job}"),
+    }
+
+
+def discover_proxmox_nodes():
+    """Dynamically discover all Proxmox cluster nodes from pve_exporter metrics."""
+    discovered = {}
+    for promql in ('pve_up{job="proxmox"}', 'pve_cpu_usage_ratio{job="proxmox"}'):
+        for item in query_prometheus(promql):
+            m = item.get("metric", {})
+            nid = m.get("id", "")
+            if not nid.startswith("node/"):
+                continue
+            pnode = nid.split("/", 1)[1]
+            if pnode in discovered:
+                continue
+            meta = _resolve_metadata(
+                keys=[pnode, nid],
+                default_server=pnode,
+                default_hosted=f"Proxmox Cluster Node ({pnode})",
+                job=m.get("job", "proxmox"),
+            )
+            discovered[pnode] = {
+                "node_name": meta["node_name"],
+                "server": meta["server"],
+                "pve_node": pnode,
+                "hosted_systems": meta["hosted_systems"],
+                "database": meta["database"],
+            }
+    return list(discovered.values())
+
+
+def discover_node_exporter_nodes(exclude_servers=None):
+    """Dynamically discover all node_exporter targets from Prometheus."""
+    exclude_low = {s.lower().split(".")[0] for s in (exclude_servers or []) if s}
+    discovered = {}
+
+    # Primary discovery via node_uname_info (gives both instance and OS nodename)
+    for item in query_prometheus("node_uname_info"):
+        m = item.get("metric", {})
+        inst = m.get("instance", "")
+        if not inst or inst in discovered:
+            continue
+        nodename = m.get("nodename", "") or inst.split(":")[0]
+        job = m.get("job", "node_exporter")
+        if nodename.lower().split(".")[0] in exclude_low:
+            continue
+        meta = _resolve_metadata(
+            keys=[inst, nodename, nodename.split(".")[0]],
+            default_server=nodename,
+            default_hosted=f"{nodename} ({job})",
+            job=job,
+        )
+        discovered[inst] = {
+            "node_name": meta["node_name"],
+            "server": meta["server"],
+            "instance": inst,
+            "hosted_systems": meta["hosted_systems"],
+            "database": meta["database"],
+        }
+
+    # Fallback discovery for any node_exporter instance missing node_uname_info
+    for item in query_prometheus("node_memory_MemTotal_bytes"):
+        m = item.get("metric", {})
+        inst = m.get("instance", "")
+        if not inst or inst in discovered:
+            continue
+        job = m.get("job", "node_exporter")
+        host_part = inst.split(":")[0]
+        if host_part.lower() in exclude_low:
+            continue
+        meta = _resolve_metadata(
+            keys=[inst, host_part],
+            default_server=host_part,
+            default_hosted=f"{host_part} ({job})",
+            job=job,
+        )
+        discovered[inst] = {
+            "node_name": meta["node_name"],
+            "server": meta["server"],
+            "instance": inst,
+            "hosted_systems": meta["hosted_systems"],
+            "database": meta["database"],
+        }
+
+    return list(discovered.values())
 
 
 def query_prometheus(promql):
@@ -200,7 +331,7 @@ def build_olkvm_payload(cfg):
 
     return {
         "date": datetime.date.today().isoformat(),
-        "node_name": "OLKVM",
+        "node_name": cfg["node_name"],
         "server": cfg["server"],
         "hosted_systems": cfg["hosted_systems"],
         "database": cfg["database"],
@@ -256,21 +387,43 @@ def build_proxmox_payload(cfg):
     avail_res = query_prometheus(f'100 * avg_over_time(pve_up{{id="{nid}",job="proxmox"}}[30d])')
     up_pct = round(min(100.0, max(0.0, scalar(avail_res, 100.0))), 2) if avail_res else 100.0
 
-    growth_q = f'100 * sum(delta(pve_disk_usage_bytes{{job="proxmox",id=~"storage/{pnode}/(local|local-lvm)"}}[24h])) / sum(pve_disk_size_bytes{{job="proxmox",id=~"storage/{pnode}/(local|local-lvm)"}})'
+    growth_q = f'100 * sum(delta(pve_disk_usage_bytes{{job="proxmox",id=~"storage/{pnode}/.*"}}[24h])) / sum(pve_disk_size_bytes{{job="proxmox",id=~"storage/{pnode}/.*"}})'
     storage_growth_pct = round(scalar(query_prometheus(growth_q), 0.0), 3)
 
-    def pve_storage(sname, label):
-        sid = f"storage/{pnode}/{sname}"
-        sz_b = scalar(query_prometheus(f'pve_disk_size_bytes{{id="{sid}",job="proxmox"}}'), 0.0)
-        us_b = scalar(query_prometheus(f'pve_disk_usage_bytes{{id="{sid}",job="proxmox"}}'), 0.0)
+    # Dynamically discover all storage pools on this Proxmox node
+    size_res = query_prometheus(f'pve_disk_size_bytes{{job="proxmox",id=~"storage/{pnode}/.*"}}')
+    usage_res = query_prometheus(f'pve_disk_usage_bytes{{job="proxmox",id=~"storage/{pnode}/.*"}}')
+    usage_map = {}
+    for item in usage_res:
+        sid = item.get("metric", {}).get("id", "")
+        try:
+            usage_map[sid] = float(item["value"][1])
+        except Exception:
+            pass
+
+    pools = []
+    for item in size_res:
+        sid = item.get("metric", {}).get("id", "")
+        if not sid:
+            continue
+        try:
+            sz_b = float(item["value"][1])
+        except Exception:
+            continue
+        if sz_b <= 0:
+            continue
+        us_b = usage_map.get(sid, 0.0)
         sz_gb = round(sz_b / (1024 ** 3), 2)
         us_gb = round(us_b / (1024 ** 3), 2)
         pct = round((us_gb / sz_gb) * 100.0, 2) if sz_gb > 0 else 0.0
-        return {"type": label, "size_gb": sz_gb, "used_gb": us_gb, "percent": pct}
+        pools.append({"type": sid, "size_gb": sz_gb, "used_gb": us_gb, "percent": pct})
 
-    d1 = pve_storage("VMSAN", f"storage/{pnode}/VMSAN")
-    d2 = pve_storage("local-lvm", f"storage/{pnode}/local-lvm")
-    d3 = pve_storage("local", f"storage/{pnode}/local")
+    # Keep preferred pools first (VMSAN, local-lvm, local) if present, then any others by size
+    preferred_order = {f"storage/{pnode}/VMSAN": 0, f"storage/{pnode}/local-lvm": 1, f"storage/{pnode}/local": 2}
+    pools.sort(key=lambda p: (preferred_order.get(p["type"], 99), -p["size_gb"]))
+    while len(pools) < 3:
+        pools.append({"type": f"storage/{pnode}/unused-{len(pools) + 1}", "size_gb": 0.0, "used_gb": 0.0, "percent": 0.0})
+    d1, d2, d3 = pools[0], pools[1], pools[2]
     max_disk_pct = round(max(d1["percent"], d2["percent"], d3["percent"]), 2)
 
     if cpu_pct >= 90 or mem_pct >= 90 or max_disk_pct >= 90 or up_pct < 95:
@@ -356,15 +509,24 @@ def push_to_dbtrac(payload):
 
 
 if __name__ == "__main__":
-    for cfg in OLKVM_NODES:
+    proxmox_nodes = discover_proxmox_nodes()
+    proxmox_servers = [cfg["pve_node"] for cfg in proxmox_nodes]
+    node_exporter_nodes = discover_node_exporter_nodes(exclude_servers=proxmox_servers)
+
+    print(
+        f"[DISCOVER] Found {len(node_exporter_nodes)} node_exporter target(s) "
+        f"and {len(proxmox_nodes)} Proxmox node(s) in Prometheus."
+    )
+
+    for cfg in node_exporter_nodes:
         payload = build_olkvm_payload(cfg)
         if payload:
             res = push_to_dbtrac(payload)
-            print(f"[OK] Pushed OLKVM node {cfg['server']} to DBTRAC: {res}")
+            print(f"[OK] Pushed {cfg['node_name']} node {cfg['server']} ({cfg['instance']}) to DBTRAC: {res}")
         else:
-            print(f"[SKIP] No Prometheus metrics found for OLKVM node {cfg['server']}")
+            print(f"[SKIP] No Prometheus metrics found for node {cfg['server']} ({cfg['instance']})")
 
-    for cfg in PROXMOX_NODES:
+    for cfg in proxmox_nodes:
         payload = build_proxmox_payload(cfg)
         if payload:
             res = push_to_dbtrac(payload)
