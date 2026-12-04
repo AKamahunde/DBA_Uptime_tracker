@@ -336,18 +336,13 @@
     </h2>
 
     <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-        <button type="button" id="autoRefreshToggleBtn" onclick="toggleDashboardAutoRefresh()" class="status-pill pill-green" style="border: 1px solid #cbd5e1; cursor: pointer; padding: 0.36rem 0.72rem; font-size: 0.72rem;" title="Auto-refresh dashboard every 5 minutes (click to pause/resume)">
-            <span class="dot dot-green" id="autoRefreshDot"></span>
-            <span id="autoRefreshLabel">Auto 5m</span>
-        </button>
-
         {% if can_view_db_dashboard %}
         <div id="dbControlsWrap" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
             {% if db_last_synced_str %}
-            <span class="status-pill {% if db_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.34rem 0.7rem; {% if db_is_stale %}border: 1px solid rgba(242, 169, 0, 0.38);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}" title="Latest Database telemetry agent sync">
+            <button type="button" id="dbSyncPill" onclick="toggleDashboardAutoRefresh()" class="status-pill sync-pill-btn {% if db_is_stale %}pill-amber{% else %}pill-slate{% endif %}" data-stale="{{ db_is_stale|yesno:'1,0' }}" data-label="{{ db_last_synced_str }}" style="cursor: pointer; font-size: 0.74rem; padding: 0.38rem 0.8rem; {% if db_is_stale %}border: 1px solid rgba(242, 169, 0, 0.42);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}" title="Latest DB telemetry sync | Auto-refresh every 5m (click to pause/resume)">
                 <span class="dot {% if db_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
-                {{ db_last_synced_str }}
-            </span>
+                <span class="sync-pill-text">{{ db_last_synced_str }}</span>
+            </button>
             {% endif %}
             <form id="dbFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, false); return false;" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0;">
                 <input type="hidden" name="node_select" value="{{ selected_node }}">
@@ -401,21 +396,11 @@
 
         {% if can_view_infra_dashboard %}
         <div id="node-infrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
-            {% if prom_last_synced_str or agent_last_synced_str %}
-            <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;" title="{{ telemetry_sync_tooltip }}">
-                {% if prom_last_synced_str %}
-                <span class="status-pill {% if prom_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.34rem 0.7rem; {% if prom_is_stale %}border: 1px solid rgba(242, 169, 0, 0.38);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}">
-                    <span class="dot {% if prom_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
-                    {{ prom_last_synced_str }}
-                </span>
-                {% endif %}
-                {% if agent_last_synced_str %}
-                <span class="status-pill {% if agent_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.34rem 0.7rem; {% if agent_is_stale %}border: 1px solid rgba(242, 169, 0, 0.38);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}">
-                    <span class="dot {% if agent_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
-                    {{ agent_last_synced_str }}
-                </span>
-                {% endif %}
-            </div>
+            {% if infra_last_synced_str %}
+            <button type="button" id="infraSyncPill" onclick="toggleDashboardAutoRefresh()" class="status-pill sync-pill-btn {% if infra_is_stale %}pill-amber{% else %}pill-slate{% endif %}" data-stale="{{ infra_is_stale|yesno:'1,0' }}" data-label="{{ infra_last_synced_str }}" style="cursor: pointer; font-size: 0.74rem; padding: 0.38rem 0.8rem; {% if infra_is_stale %}border: 1px solid rgba(242, 169, 0, 0.42);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}" title="{{ telemetry_sync_tooltip }}">
+                <span class="dot {% if infra_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
+                <span class="sync-pill-text">{{ infra_last_synced_str }}</span>
+            </button>
             {% endif %}
             <form id="nodeFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, true); return false;" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0;">
                 <input type="hidden" name="database_select" value="{{ selected_db }}">
@@ -2143,13 +2128,14 @@
 
     function syncAutoRefreshBadge() {
         const enabled = isAutoRefreshEnabled();
-        const btn = document.getElementById('autoRefreshToggleBtn');
-        const dot = document.getElementById('autoRefreshDot');
-        const lbl = document.getElementById('autoRefreshLabel');
-        if (!btn || !dot || !lbl) return;
-        btn.className = `status-pill ${enabled ? 'pill-green' : 'pill-slate'}`;
-        dot.className = `dot ${enabled ? 'dot-green' : 'dot-slate'}`;
-        lbl.textContent = enabled ? 'Auto 5m' : 'Paused';
+        document.querySelectorAll('.sync-pill-btn').forEach(btn => {
+            const dot = btn.querySelector('.dot');
+            const lbl = btn.querySelector('.sync-pill-text');
+            const baseLabel = btn.dataset.label || 'Last Synced';
+            const isStale = btn.dataset.stale === '1';
+            if (dot) dot.className = `dot ${!enabled ? 'dot-slate' : (isStale ? 'dot-amber' : 'dot-green')}`;
+            if (lbl) lbl.textContent = enabled ? baseLabel : `${baseLabel} (Paused)`;
+        });
     }
 
     function scheduleAutoRefresh() {

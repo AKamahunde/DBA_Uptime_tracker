@@ -1677,9 +1677,9 @@ def dashboard(request):
         ]),
         'db_last_synced_str': (lambda ts: (
             "" if not ts else (
-                f"DB Today {timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).strftime('%H:%M')}"
+                f"Last Synced: Today {timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).strftime('%H:%M')}"
                 if timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).date() == timezone.localtime(timezone.now()).date()
-                else f"DB {timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).strftime('%d %b %H:%M')}"
+                else f"Last Synced: {timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).strftime('%d %b %H:%M')}"
             )
         ))(
             ServerHealth.objects.filter(
@@ -5478,15 +5478,17 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     agent_last_synced_str = _fmt_sync_badge("Agents", latest_agent_ts)
     agent_is_stale = bool(is_live_window and latest_agent_ts and (now_utc - latest_agent_ts).total_seconds() > 900)
 
-    infra_last_synced_str = prom_last_synced_str or agent_last_synced_str
-    infra_is_stale = prom_is_stale if latest_prom_ts else agent_is_stale
+    latest_overall_infra_ts = max([t for t in (latest_prom_ts, latest_agent_ts) if t], default=None)
+    infra_last_synced_str = _fmt_sync_badge("Last Synced:", latest_overall_infra_ts) or prom_last_synced_str or agent_last_synced_str
+    infra_is_stale = bool(is_live_window and latest_overall_infra_ts and (now_utc - latest_overall_infra_ts).total_seconds() > 900)
 
     tooltip_parts = []
     if latest_prom_ts:
-        tooltip_parts.append(f"Prometheus (hosts/Ceph/PVE): {timezone.localtime(latest_prom_ts).strftime('%d %b %Y %H:%M')} EAT")
+        tooltip_parts.append(f"Prometheus: {timezone.localtime(latest_prom_ts).strftime('%d %b %Y %H:%M')} EAT")
     if latest_agent_ts:
-        tooltip_parts.append(f"Script Agents (DB/VMs): {timezone.localtime(latest_agent_ts).strftime('%d %b %Y %H:%M')} EAT")
-    telemetry_sync_tooltip = " | ".join(tooltip_parts) if tooltip_parts else "No telemetry sync recorded yet"
+        tooltip_parts.append(f"Agents: {timezone.localtime(latest_agent_ts).strftime('%d %b %Y %H:%M')} EAT")
+    tooltip_parts.append("Auto-refresh every 5m (click to pause/resume)")
+    telemetry_sync_tooltip = " | ".join(tooltip_parts)
 
     node_attention_json = json.dumps([
         {
