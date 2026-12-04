@@ -1266,6 +1266,12 @@ def dashboard(request):
     if staging_reviews > 0:
         attention_items.append({
             'type': 'warning',
+            'action_kind': 'staging',
+            'url_name': 'incident_staging_list',
+            'title': 'Database Alert Staging Review',
+            'meta': f"{staging_reviews} Awaiting Review",
+            'detail': f"{staging_reviews} automated database alert(s) are waiting in Staging Review for DBA classification.",
+            'hint': "Promote genuine outages to the Incident Register or planned maintenance windows.",
             'message': f"Staging Area: {staging_reviews} alert(s) awaiting review."
         })
     # Failed backups
@@ -1276,8 +1282,15 @@ def dashboard(request):
         recent_failed_backups_qs = recent_failed_backups_qs.filter(database__iexact=selected_db)
     recent_failed_backups = recent_failed_backups_qs.count()
     if recent_failed_backups > 0:
+        failed_dbs = ", ".join(sorted(set(recent_failed_backups_qs.values_list('database', flat=True)))) or selected_db
         attention_items.append({
             'type': 'danger',
+            'action_kind': 'backup',
+            'scope': selected_db if selected_db != 'All Databases' else (failed_dbs if ',' not in failed_dbs else ''),
+            'title': f"Database Backup Failures ({failed_dbs})",
+            'meta': f"{recent_failed_backups} Failed Backup(s) \u00b7 {period_display}",
+            'detail': f"{recent_failed_backups} database backup job(s) failed during {period_display} ({failed_dbs}).",
+            'hint': "Review backup error logs and verify free disk space on the backup destination.",
             'message': f"Backups: {recent_failed_backups} backup failure(s) detected in {period_display}."
         })
     # Open incidents (Database scope only)
@@ -1289,9 +1302,16 @@ def dashboard(request):
     if selected_db != 'All Databases':
         active_incidents = active_incidents.filter(database__iexact=selected_db)
     for inc in active_incidents:
+        inc_ticket = inc.ticket or f"INC-{inc.id}"
         attention_items.append({
             'type': 'danger',
-            'message': f"Open Incident: {inc.ticket or 'INC-'+str(inc.id)} ({inc.database}) &mdash; {inc.severity} priority."
+            'action_kind': 'incident',
+            'scope': inc.database or '',
+            'title': f"Open Incident: {inc_ticket} ({inc.database})",
+            'meta': f"{inc.severity} Priority \u00b7 {inc.status}",
+            'detail': inc.root_cause or inc.impact or f"Active incident {inc_ticket} affecting {inc.database}.",
+            'hint': "Open the Incident Register to update status, timeline, or resolution.",
+            'message': f"Open Incident: {inc_ticket} ({inc.database}) &mdash; {inc.severity} priority."
         })
 
     # Replication failures / issues (Database scope)
@@ -1309,13 +1329,20 @@ def dashboard(request):
         if latest_rep_alert and (latest_rep_alert.status != 'Healthy' or latest_rep_alert.severity in ['Critical', 'High']):
             lag_txt = f"{latest_rep_alert.seconds_behind}s lag" if latest_rep_alert.seconds_behind is not None else "NULL lag"
             err_snippet = ""
-            if latest_rep_alert.last_error:
-                short_err = latest_rep_alert.last_error.split('|')[0].strip()
+            full_err = (latest_rep_alert.last_error or "").strip()
+            if full_err:
+                short_err = full_err.split('|')[0].strip()
                 if len(short_err) > 110:
                     short_err = short_err[:107] + "..."
                 err_snippet = f" &mdash; {short_err}"
             attention_items.append({
                 'type': 'danger' if (latest_rep_alert.status == 'Failed' or latest_rep_alert.severity == 'Critical') else 'warning',
+                'action_kind': 'replication',
+                'scope': r_db,
+                'title': f"{r_db} DR Replication: {latest_rep_alert.master} \u2192 {latest_rep_alert.replica}",
+                'meta': f"{latest_rep_alert.status} \u00b7 IO {latest_rep_alert.io_thread} / SQL {latest_rep_alert.sql_thread} \u00b7 {lag_txt}",
+                'detail': full_err or f"Replication stream {latest_rep_alert.master} -> {latest_rep_alert.replica} reported {latest_rep_alert.status} ({lag_txt}).",
+                'hint': f"Open Replication Monitor or check {r_db} replica worker threads and binary/archive log transport.",
                 'message': f"Replication ({r_db}): {latest_rep_alert.master} &rarr; {latest_rep_alert.replica} is <strong>{latest_rep_alert.status}</strong> (IO: {latest_rep_alert.io_thread}, SQL: {latest_rep_alert.sql_thread}, {lag_txt}){err_snippet}"
             })
 
@@ -1325,31 +1352,67 @@ def dashboard(request):
         if item.get('conn_util_pct', 0.0) >= 70.0 and item.get('max_connections', 0) > 0:
             attention_items.append({
                 'type': 'danger' if item['conn_util_pct'] >= 90.0 else 'warning',
+                'action_kind': 'db_perf',
+                'scope': p_db,
+                'title': f"{p_db} Connection Pool Utilization",
+                'meta': f"{item['connections']} / {item['max_connections']} ({item['conn_util_pct']}%)",
+                'detail': f"Active connections for {p_db} reached {item['connections']} of {item['max_connections']} max ({item['conn_util_pct']}%).",
+                'hint': f"Inspect {p_db} connection pooling / idle client sessions or increase pool limits if warranted.",
                 'message': f"{p_db} Connection Pool: Active sessions at <strong>{item['connections']} / {item['max_connections']} ({item['conn_util_pct']}%)</strong>."
             })
         if item.get('blocked_queries', 0) >= 2:
             attention_items.append({
                 'type': 'danger' if item['blocked_queries'] >= 5 else 'warning',
+                'action_kind': 'db_perf',
+                'scope': p_db,
+                'title': f"{p_db} Lock Contention",
+                'meta': f"{item['blocked_queries']} Blocked Session(s)",
+                'detail': f"{item['blocked_queries']} active {p_db} session(s) are currently waiting on row/table locks.",
+                'hint': f"Check blocking SPIDs/locks on {p_db} and review long-held transactions.",
                 'message': f"{p_db} Lock Contention: <strong>{item['blocked_queries']}</strong> blocked session(s) waiting on locks."
             })
         if item.get('long_running_queries', 0) >= 3:
             attention_items.append({
                 'type': 'danger' if item['long_running_queries'] >= 5 else 'warning',
+                'action_kind': 'db_perf',
+                'scope': p_db,
+                'title': f"{p_db} Long-Running Queries",
+                'meta': f"{item['long_running_queries']} Query(ies) > 10s",
+                'detail': f"{p_db} currently has {item['long_running_queries']} active query(ies) executing for longer than 10 seconds.",
+                'hint': f"Inspect slow query logs / execution plans on {p_db}.",
                 'message': f"{p_db} Query Latency: <strong>{item['long_running_queries']}</strong> active query(ies) running &gt; 10s."
             })
         if p_db == 'PostgreSQL' and item.get('slow_queries', 0) >= 2:
             attention_items.append({
                 'type': 'danger' if item['slow_queries'] >= 5 else 'warning',
+                'action_kind': 'db_perf',
+                'scope': p_db,
+                'title': 'PostgreSQL Idle-in-Transaction Sessions',
+                'meta': f"{item['slow_queries']} Session(s) > 60s",
+                'detail': f"PostgreSQL has {item['slow_queries']} session(s) idle in transaction for over 60 seconds, risking autovacuum/MVCC bloat.",
+                'hint': "Check pg_stat_activity for uncommitted application transactions.",
                 'message': f"PostgreSQL Transaction Bloat Risk: <strong>{item['slow_queries']}</strong> session(s) stuck idle-in-transaction &gt; 60s."
             })
         if p_db == 'MS SQL Server' and item.get('slow_queries', 0) > 0:
             attention_items.append({
                 'type': 'danger' if item['slow_queries'] >= 5 else 'warning',
+                'action_kind': 'db_perf',
+                'scope': p_db,
+                'title': 'MS SQL Server Deadlocks Detected',
+                'meta': f"{item['slow_queries']} Deadlock(s)",
+                'detail': f"MS SQL Server recorded {item['slow_queries']} deadlock(s) since the previous monitoring check.",
+                'hint': "Review SQL Server deadlock graph / system_health extended events.",
                 'message': f"MS SQL Server Deadlocks: <strong>{item['slow_queries']}</strong> deadlock(s) recorded since previous check."
             })
         if p_db == 'MS SQL Server' and item.get('tx_log_percent', 0.0) >= 80.0:
             attention_items.append({
                 'type': 'danger' if item['tx_log_percent'] >= 90.0 else 'warning',
+                'action_kind': 'db_perf',
+                'scope': p_db,
+                'title': 'MS SQL Server Transaction Log High',
+                'meta': f"Log {item['tx_log_percent']}% Used",
+                'detail': f"MS SQL Server transaction log utilization reached {item['tx_log_percent']}%.",
+                'hint': "Verify transaction log backups and open transactions preventing log truncation.",
                 'message': f"MS SQL Server Transaction Log: Log space used at <strong>{item['tx_log_percent']}%</strong>."
             })
         
@@ -1599,6 +1662,51 @@ def dashboard(request):
         'y_min': y_min,
         'y_max': y_max,
         'attention_items': attention_items,
+        'db_attention_json': json.dumps([
+            {
+                'type': a.get('type', 'warning'),
+                'action_kind': a.get('action_kind', 'db_perf'),
+                'scope': a.get('scope') or '',
+                'url_name': a.get('url_name') or '',
+                'title': a.get('title') or 'Database Alert',
+                'meta': a.get('meta') or '',
+                'detail': a.get('detail') or a.get('message', ''),
+                'hint': a.get('hint') or '',
+            }
+            for a in attention_items
+        ]),
+        'db_last_synced_str': (lambda ts: (
+            "" if not ts else (
+                f"DB Today {timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).strftime('%H:%M')}"
+                if timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).date() == timezone.localtime(timezone.now()).date()
+                else f"DB {timezone.localtime(timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts).strftime('%d %b %H:%M')}"
+            )
+        ))(
+            ServerHealth.objects.filter(
+                database__iexact=selected_db if selected_db != 'All Databases' else 'Oracle',
+                updated_at__isnull=False,
+            ).order_by('-updated_at').values_list('updated_at', flat=True).first()
+            if selected_db != 'All Databases'
+            else ServerHealth.objects.filter(
+                database__in=['Oracle', 'MySQL', 'MS SQL Server', 'PostgreSQL'],
+                updated_at__isnull=False,
+            ).order_by('-updated_at').values_list('updated_at', flat=True).first()
+        ),
+        'db_is_stale': (lambda ts: bool(
+            end_date >= timezone.now().date() and ts and (
+                timezone.now() - (timezone.make_aware(ts, timezone.get_current_timezone()) if timezone.is_naive(ts) else ts)
+            ).total_seconds() > 900
+        ))(
+            ServerHealth.objects.filter(
+                database__iexact=selected_db,
+                updated_at__isnull=False,
+            ).order_by('-updated_at').values_list('updated_at', flat=True).first()
+            if selected_db != 'All Databases'
+            else ServerHealth.objects.filter(
+                database__in=['Oracle', 'MySQL', 'MS SQL Server', 'PostgreSQL'],
+                updated_at__isnull=False,
+            ).order_by('-updated_at').values_list('updated_at', flat=True).first()
+        ),
         'recent_activity': recent_activity,
     }
     selected_node = request.GET.get('node_select', 'All Nodes')
