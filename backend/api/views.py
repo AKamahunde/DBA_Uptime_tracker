@@ -4430,19 +4430,37 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         else:
             d2_cap = round(sum(m['disk_2']['size_gb'] for m in src_m), 2)
             d2_used = round(sum(m['disk_2']['used_gb'] for m in src_m), 2)
+            d2_free = round(max(0.0, d2_cap - d2_used), 2)
+            d2_pct = round((d2_used / d2_cap) * 100.0, 2) if d2_cap > 0 else 0.0
+            d2_deltas = [m['disk_2'].get('delta_24h_gb') for m in src_m if m['disk_2'].get('delta_24h_gb') is not None]
+            d2_delta = round(sum(d2_deltas), 2) if d2_deltas else None
+            rw2 = _calculate_runway(d2_free, d2_delta, d2_pct)
+
             d3_cap = round(sum(m['disk_3']['size_gb'] for m in src_m), 2)
             d3_used = round(sum(m['disk_3']['used_gb'] for m in src_m), 2)
+            d3_free = round(max(0.0, d3_cap - d3_used), 2)
+            d3_pct = round((d3_used / d3_cap) * 100.0, 2) if d3_cap > 0 else 0.0
+            d3_deltas = [m['disk_3'].get('delta_24h_gb') for m in src_m if m['disk_3'].get('delta_24h_gb') is not None]
+            d3_delta = round(sum(d3_deltas), 2) if d3_deltas else None
+            rw3 = _calculate_runway(d3_free, d3_delta, d3_pct)
+
             disk_2 = {
                 'slot': 2, 'type': lead['disk_2']['type'], 'size_gb': d2_cap, 'used_gb': d2_used,
-                'free_gb': round(max(0.0, d2_cap - d2_used), 2),
-                'percent': round((d2_used / d2_cap) * 100.0, 2) if d2_cap > 0 else 0.0,
-                'status': lead['disk_2']['status'], 'is_shared': False,
+                'free_gb': d2_free, 'percent': d2_pct,
+                'delta_24h_gb': d2_delta,
+                'delta_24h_pct': round((d2_delta / d2_used) * 100.0, 2) if (d2_delta is not None and d2_used > 0) else None,
+                'runway_days': rw2['days'], 'runway_text': rw2['text'], 'runway_badge': rw2['badge'],
+                'status': 'Critical' if d2_pct >= 90 else ('Warning' if d2_pct >= 80 else 'Healthy'),
+                'is_shared': False,
             }
             disk_3 = {
                 'slot': 3, 'type': lead['disk_3']['type'], 'size_gb': d3_cap, 'used_gb': d3_used,
-                'free_gb': round(max(0.0, d3_cap - d3_used), 2),
-                'percent': round((d3_used / d3_cap) * 100.0, 2) if d3_cap > 0 else 0.0,
-                'status': lead['disk_3']['status'], 'is_shared': False,
+                'free_gb': d3_free, 'percent': d3_pct,
+                'delta_24h_gb': d3_delta,
+                'delta_24h_pct': round((d3_delta / d3_used) * 100.0, 2) if (d3_delta is not None and d3_used > 0) else None,
+                'runway_days': rw3['days'], 'runway_text': rw3['text'], 'runway_badge': rw3['badge'],
+                'status': 'Critical' if d3_pct >= 90 else ('Warning' if d3_pct >= 80 else 'Healthy'),
+                'is_shared': False,
             }
             local_cap = round(d2_cap + d3_cap, 2)
             local_used = round(d2_used + d3_used, 2)
@@ -4542,6 +4560,31 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             consolidated_node_overview.append(c_row)
 
     node_overview_data = consolidated_node_overview
+
+    def _fmt_cap_val(gb):
+        try:
+            val = float(gb or 0.0)
+        except (TypeError, ValueError):
+            val = 0.0
+        if abs(val) >= 1024.0:
+            return f"{round(val / 1024.0, 2)} TB"
+        return f"{round(val, 1)} GB"
+
+    for nd_item in node_overview_data + olkvm_workloads + proxmox_nodes:
+        nd_item['local_used_display'] = _fmt_cap_val(nd_item.get('local_disk_used_gb'))
+        nd_item['local_cap_display'] = _fmt_cap_val(nd_item.get('local_disk_capacity_gb'))
+        nd_item['total_used_display'] = _fmt_cap_val(nd_item.get('total_disk_used_gb'))
+        nd_item['total_cap_display'] = _fmt_cap_val(nd_item.get('total_disk_capacity_gb'))
+        for d in nd_item.get('disks', []):
+            d['size_display'] = _fmt_cap_val(d.get('size_gb'))
+            d['used_display'] = _fmt_cap_val(d.get('used_gb'))
+            d['free_display'] = _fmt_cap_val(d.get('free_gb'))
+            if not d.get('runway_text'):
+                d['runway_text'] = 'Baseline'
+                d['runway_badge'] = 'neutral'
+            elif d.get('runway_text') == '—':
+                d['runway_text'] = 'Baseline'
+                d['runway_badge'] = 'neutral'
 
     if selected_node == 'All Nodes':
         filtered_nodes = node_overview_data
@@ -5647,8 +5690,12 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         'kpi_total_ram_gb': kpi_total_ram_gb,
         'kpi_used_ram_gb': kpi_used_ram_gb,
         'kpi_total_storage_gb': kpi_total_storage_gb,
+        'kpi_total_storage_display': _fmt_cap_val(kpi_total_storage_gb),
         'kpi_used_storage_gb': kpi_used_storage_gb,
+        'kpi_used_storage_display': _fmt_cap_val(kpi_used_storage_gb),
         'kpi_free_storage_gb': kpi_free_storage_gb,
+        'kpi_free_storage_display': _fmt_cap_val(kpi_free_storage_gb),
+        'kpi_total_ram_display': _fmt_cap_val(kpi_total_ram_gb),
         'kpi_storage_used_pct': kpi_storage_used_pct,
         'target_node_sla': target_node_sla,
         'node_trend_months': node_trend_months,
@@ -6860,10 +6907,27 @@ def capacity_list(request):
                 }
     
     raw_node_capacity = node_ctx.get('node_capacity_records', [])
+    for cap_r in raw_node_capacity:
+        cap_gb_val = float(cap_r.get('capacity_gb') or 0.0)
+        used_gb_val = float(cap_r.get('used_gb') or 0.0)
+        free_gb_val = float(cap_r.get('free_gb') or 0.0)
+        cap_r['capacity_display'] = f"{round(cap_gb_val / 1024.0, 2)} TB" if abs(cap_gb_val) >= 1024.0 else f"{round(cap_gb_val, 1)} GB"
+        cap_r['used_display'] = f"{round(used_gb_val / 1024.0, 2)} TB" if abs(used_gb_val) >= 1024.0 else f"{round(used_gb_val, 1)} GB"
+        cap_r['free_display'] = f"{round(free_gb_val / 1024.0, 2)} TB" if abs(free_gb_val) >= 1024.0 else f"{round(free_gb_val, 1)} GB"
     total_infra_capacity = len(raw_node_capacity)
     infra_page = request.GET.get('page') if current_tab == 'infrastructure' else request.GET.get('infra_page')
     infra_paginator = Paginator(raw_node_capacity, 10)
     node_cap_page_obj = infra_paginator.get_page(infra_page)
+
+    def _cap_disp(v):
+        fv = float(v or 0.0)
+        return f"{round(fv / 1024.0, 2)} TB" if abs(fv) >= 1024.0 else f"{round(fv, 1)} GB"
+
+    for hp in health_panels:
+        hp['capacity_display'] = _cap_disp(hp.get('capacity_gb'))
+        hp['used_display'] = _cap_disp(hp.get('used_gb'))
+        hp['free_display'] = _cap_disp(hp.get('free_gb'))
+        hp['database_size_display'] = _cap_disp(hp.get('database_size_gb'))
 
     ctx = {
         'page_obj': page_obj, 
@@ -6881,9 +6945,12 @@ def capacity_list(request):
         
         # Redesign KPIs
         'kpi_capacity': round(kpi_capacity, 1),
+        'kpi_capacity_display': _cap_disp(kpi_capacity),
         'kpi_used_gb': round(kpi_used, 1),
+        'kpi_used_display': _cap_disp(kpi_used),
         'kpi_used_percent': kpi_used_percent,
         'kpi_free_gb': round(kpi_free, 1),
+        'kpi_free_display': _cap_disp(kpi_free),
         'kpi_growth_gb': round(kpi_growth, 2),
         'kpi_growth_percent': kpi_growth_percent,
         'health_panels': health_panels,

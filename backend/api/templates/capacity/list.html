@@ -4,94 +4,246 @@
 
 {% block content %}
 <style>
-    .modern-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: center;
-        font-size: 0.85rem;
-        background-color: var(--pure-white);
+    :root {
+        --bento-bg: #f4f7fb;
+        --bento-card: #ffffff;
+        --bento-radius: 22px;
+        --bento-shadow: 0 6px 24px -4px rgba(0, 32, 91, 0.06), 0 2px 6px -1px rgba(0, 32, 91, 0.03);
+        --bento-navy: #00205B;
+        --bento-lime: #70B300;
+        --bento-amber: #F2A900;
+        --bento-red: #dc2626;
+    }
+
+    main.container, .main-content {
+        background-color: var(--bento-bg);
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .cap-hidden { display: none !important; }
+
+    .bento-card {
+        background: var(--bento-card);
+        border-radius: var(--bento-radius);
+        box-shadow: var(--bento-shadow);
+        border: 1px solid rgba(226, 232, 240, 0.72);
+        padding: 1.3rem 1.4rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .hero-navy-card {
+        background: linear-gradient(145deg, #00205B 0%, #07317b 65%, #0d3d94 100%);
+        color: #ffffff;
+        border-radius: var(--bento-radius);
+        box-shadow: 0 14px 32px -6px rgba(0, 32, 91, 0.28);
+        padding: 1.4rem 1.5rem;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .hero-decor-circle {
+        position: absolute;
+        top: -28px;
+        right: -28px;
+        width: 112px;
+        height: 112px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.07);
+        pointer-events: none;
+    }
+
+    .bento-grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+    .bento-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+    @media (max-width: 1180px) {
+        .bento-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+        .bento-grid-4, .bento-grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .ws-switcher-row {
+        display: flex;
+        justify-content: center;
+        margin: 0 0 0.75rem;
+    }
+    .bento-header-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.15rem;
+        padding: 0 0.15rem 0.25rem;
+        margin-bottom: 1.15rem;
+    }
+
+    .pill-group {
+        display: inline-flex;
+        background: #f1f5f9;
+        padding: 0.22rem;
+        border-radius: 9999px;
+        gap: 0.2rem;
         border: 1px solid #e2e8f0;
-        border-radius: 6px;
+    }
+    .pill-tab {
+        padding: 0.36rem 0.9rem;
+        border-radius: 9999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #475569;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 0.16s ease;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+    }
+    .pill-tab:hover { color: #00205B; }
+    .pill-tab.active {
+        background: #00205B;
+        color: #ffffff;
+        font-weight: 700;
+        box-shadow: 0 3px 8px rgba(0, 32, 91, 0.18);
+    }
+
+    .filter-pill-select, .filter-pill-input {
+        padding: 0.44rem 0.9rem;
+        font-weight: 600;
+        border: 1px solid #e2e8f0;
+        border-radius: 9999px;
+        color: #0f172a;
+        font-family: inherit;
+        font-size: 0.8rem;
+        background: #ffffff;
+        cursor: pointer;
+        box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);
+        transition: border-color 0.15s;
+    }
+    .filter-pill-select:focus, .filter-pill-input:focus {
+        outline: none;
+        border-color: #00205B;
+    }
+
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.22rem 0.65rem;
+        border-radius: 9999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .pill-green { background: rgba(112, 179, 0, 0.14); color: #3f6e00; }
+    .pill-amber { background: rgba(242, 169, 0, 0.18); color: #925800; }
+    .pill-red   { background: #fef2f2; color: #b91c1c; }
+    .pill-navy  { background: rgba(0, 32, 91, 0.08); color: #00205B; }
+    .pill-slate { background: #f1f5f9; color: #64748b; }
+
+    .bar-track {
+        width: 100%;
+        height: 8px;
+        background: #eef2f6;
+        border-radius: 9999px;
+        position: relative;
         overflow: hidden;
     }
-    .modern-table th {
-        background-color: var(--bg-cool);
-        color: #475569;
+    .bar-fill {
+        height: 100%;
+        border-radius: 9999px;
+        transition: width 0.35s ease;
+    }
+    .bar-tick {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1.5px;
+        background: rgba(242, 169, 0, 0.85);
+        z-index: 2;
+    }
+
+    .cluster-card {
+        background: #ffffff;
+        border-radius: 20px;
+        border: 1px solid rgba(226, 232, 240, 0.85);
+        box-shadow: 0 4px 18px rgba(0, 32, 91, 0.045);
+        padding: 1.15rem 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    .tier-row {
+        padding-top: 0.65rem;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        flex-direction: column;
+        gap: 0.32rem;
+    }
+    .tier-row:first-child {
+        padding-top: 0;
+        border-top: none;
+    }
+
+    .bento-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.82rem;
+    }
+    .bento-table th {
+        text-align: left;
+        padding: 0.65rem 0.75rem;
+        font-size: 0.68rem;
         font-weight: 700;
         text-transform: uppercase;
-        font-size: 0.7rem;
-        letter-spacing: 0.5px;
-        padding: 0.65rem 0.75rem;
-        border-bottom: 2px solid #e2e8f0;
-        border-right: 1px solid #e2e8f0;
-    }
-    .modern-table th:last-child {
-        border-right: none;
-    }
-    .modern-table td {
-        padding: 0.6rem 0.75rem;
+        letter-spacing: 0.05em;
+        color: #64748b;
         border-bottom: 1px solid #e2e8f0;
-        border-right: 1px solid #e2e8f0;
-        font-weight: 600;
+        white-space: nowrap;
+    }
+    .bento-table td {
+        padding: 0.72rem 0.75rem;
+        border-bottom: 1px solid #f1f5f9;
+        color: #1e293b;
         vertical-align: middle;
-        color: #0f172a;
+        font-weight: 600;
     }
-    .modern-table td:last-child {
-        border-right: none;
-    }
-    .modern-table tbody tr {
-        transition: background-color 0.15s ease;
-    }
-    .modern-table tbody tr:hover {
-        background-color: #f0f7ff !important;
-    }
+    .bento-table tbody tr:last-child td { border-bottom: none; }
+    .bento-table tbody tr:hover { background: #f8fafc; }
 
-    .kpi-metric-col {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-    }
-    @media (min-width: 768px) {
-        .kpi-metric-col:not(:first-child) {
-            border-left: 1px solid rgba(90, 123, 156, 0.12);
-            padding-left: 1.5rem;
-        }
-    }
-
-    .db-util-col {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        padding: 1rem;
-    }
-
-    .export-dropdown {
-        position: relative;
-        display: inline-block;
-    }
+    .export-dropdown { position: relative; display: inline-block; }
     .export-dropdown-content {
         display: none;
         position: absolute;
         right: 0;
         background-color: #ffffff;
-        min-width: 160px;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        min-width: 170px;
+        box-shadow: 0 12px 24px -6px rgba(0, 32, 91, 0.16);
         border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        z-index: 50;
-        margin-top: 4px;
-        overflow: visible;
+        border-radius: 14px;
+        z-index: 60;
+        margin-top: 6px;
+        padding: 0.35rem;
     }
-    /* Bridge the hover gap */
     .export-dropdown-content::before {
         content: '';
         position: absolute;
         top: -12px;
-        left: -15px;
-        right: -15px;
+        left: -10px;
+        right: -10px;
         height: 16px;
         background: transparent;
     }
@@ -101,244 +253,250 @@
     }
     .export-dropdown-content a {
         color: #334155;
-        padding: 0.55rem 0.85rem;
+        padding: 0.5rem 0.75rem;
         text-decoration: none;
         display: block;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 600;
-        transition: background-color 0.15s;
+        border-radius: 10px;
         text-align: left;
-    }
-    .export-dropdown-content a:first-child {
-        border-top-left-radius: 5px;
-        border-top-right-radius: 5px;
-    }
-    .export-dropdown-content a:last-child {
-        border-bottom-left-radius: 5px;
-        border-bottom-right-radius: 5px;
     }
     .export-dropdown-content a:hover {
         background-color: #f1f5f9;
-        color: var(--primary-navy);
+        color: #00205B;
     }
 </style>
 
-<!-- Page Header -->
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1.5rem;">
+<!-- Workspace Switcher Pills (Consistent with Dashboard) -->
+{% if can_view_db_capacity and can_view_infra_capacity %}
+<div class="ws-switcher-row">
+    <div class="pill-group" role="tablist" aria-label="Capacity Workspaces" style="background: #ffffff; border-color: #e2e8f0; padding: 0.28rem; box-shadow: 0 2px 10px rgba(0, 32, 91, 0.04);">
+        <a href="?tab=database{% if current_db %}&database={{ current_db|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}"
+           class="pill-tab {% if current_tab == 'database' %}active{% endif %}" style="padding: 0.4rem 1.15rem;">
+            Database Capacity ({{ total_db_capacity_count }})
+        </a>
+        <a href="?tab=infrastructure{% if selected_node != 'All Nodes' %}&node_select={{ selected_node|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}"
+           class="pill-tab {% if current_tab == 'infrastructure' %}active{% endif %}" style="padding: 0.4rem 1.15rem;">
+            Infrastructure Storage ({{ total_infra_capacity_count }})
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<!-- Bento Header Row -->
+<div class="bento-header-bar">
     <div>
-        <h2 style="margin: 0; font-weight: 700; color: #0f172a;">Capacity Tracking</h2>
-        <p style="margin: 0.15rem 0 0 0; color: #64748b; font-size: 0.9rem;">
+        <h2 style="margin: 0; font-size: 1.45rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
+            {% if current_tab == 'infrastructure' %}Infrastructure Storage Capacity{% else %}Database Capacity Planning{% endif %}
+        </h2>
+        <p style="margin: 0.15rem 0 0 0; color: #64748b; font-size: 0.8rem;">
             {% if current_tab == 'infrastructure' %}
-            Infrastructure storage tier allocation, 24h consumption delta, and headroom forecasting across host nodes.
+                Tier allocation, Ceph pool headroom, and 24h storage delta across monitored clusters
             {% else %}
-            Database tablespace utilization, database growth metrics, and capacity projections.
+                Database tablespace utilization, monthly growth velocity, and linear runway forecasting
             {% endif %}
         </p>
     </div>
-    
-    <div style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+
+    <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
         {% if current_tab == 'infrastructure' %}
-        <!-- Infrastructure Filter Form -->
-        <form method="GET" style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap; margin: 0;">
+        <form method="GET" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0;">
             <input type="hidden" name="tab" value="infrastructure">
-            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-size: 0.72rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">Node Scope</label>
-                <select name="node_select" onchange="this.form.submit()" style="padding: 0.45rem 1.75rem 0.45rem 0.75rem; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; font-family: inherit; font-size: 0.85rem; background: #fff;">
-                    <option value="All Nodes" {% if selected_node == 'All Nodes' %}selected{% endif %}>All Nodes</option>
-                    <option value="OLKVM" {% if selected_node == 'OLKVM' %}selected{% endif %}>OLKVM (nmsinfra & nmsebs)</option>
-                    <option value="Proxmox" {% if selected_node == 'Proxmox' %}selected{% endif %}>Proxmox (pvenode1, 2, 3)</option>
-                </select>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-size: 0.72rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">Start Date</label>
-                <input type="date" name="start_date" value="{{ start_date }}" onchange="this.form.submit()" style="padding: 0.45rem 0.75rem; font-weight: 600; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; font-family: inherit; font-size: 0.85rem;">
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-size: 0.72rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">End Date</label>
-                <input type="date" name="end_date" value="{{ end_date }}" onchange="this.form.submit()" style="padding: 0.45rem 0.75rem; font-weight: 600; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; font-family: inherit; font-size: 0.85rem;">
-            </div>
+            <select name="node_select" onchange="this.form.submit()" class="filter-pill-select" aria-label="Node Scope">
+                <option value="All Nodes" {% if selected_node == 'All Nodes' %}selected{% endif %}>All Nodes</option>
+                <option value="OLKVM" {% if selected_node == 'OLKVM' %}selected{% endif %}>OLKVM</option>
+                <option value="Proxmox" {% if selected_node == 'Proxmox' %}selected{% endif %}>Proxmox</option>
+                <option value="Proxmox HQ" {% if selected_node == 'Proxmox HQ' %}selected{% endif %}>Proxmox HQ</option>
+                <option value="Proxmox DR" {% if selected_node == 'Proxmox DR' %}selected{% endif %}>Proxmox DR</option>
+            </select>
+            <input type="date" name="start_date" value="{{ start_date }}" onchange="this.form.submit()" class="filter-pill-input" title="Start Date" aria-label="Start Date">
+            <input type="date" name="end_date" value="{{ end_date }}" onchange="this.form.submit()" class="filter-pill-input" title="End Date" aria-label="End Date">
             {% if start_date or end_date or selected_node != 'All Nodes' %}
-            <div style="display: flex; flex-direction: column; gap: 0.25rem; align-self: flex-end;">
-                <a href="?tab=infrastructure" class="btn btn-secondary" style="padding: 0.45rem 1rem; font-size: 0.85rem; font-weight: 600; background: #e2e8f0; color: #475569; border: none; text-decoration: none; border-radius: 4px; text-align: center; height: 34px; line-height: 20px;">Reset</a>
-            </div>
+            <a href="?tab=infrastructure" class="pill-tab" style="background: #ffffff; border: 1px solid #e2e8f0; color: #475569; padding: 0.42rem 0.85rem;">Reset</a>
             {% endif %}
         </form>
-        <!-- Infrastructure Export Dropdown -->
-        <div style="display: flex; flex-direction: column; gap: 0.25rem; align-self: flex-end;">
-            <div class="export-dropdown">
-                <button class="btn btn-primary" type="button" style="display: flex; align-items: center; gap: 0.35rem; padding: 0.45rem 1.25rem; font-size: 0.85rem; background-color: var(--primary-navy); border-color: var(--primary-navy); cursor: pointer; border-radius: 4px; font-weight: 600; color: #fff; height: 34px; line-height: 20px;">
-                    Export Report <span style="font-size: 0.7rem; margin-left: 0.25rem;">▼</span>
-                </button>
-                <div class="export-dropdown-content">
-                    <a href="{% url 'capacity_infra_print' %}?node_select={{ selected_node }}&start_date={{ start_date }}&end_date={{ end_date }}&download=true" target="_blank">
-                        Export PDF
-                    </a>
-                    <a href="{% url 'capacity_infra_excel' %}?node_select={{ selected_node }}&start_date={{ start_date }}&end_date={{ end_date }}">
-                        Export Excel
-                    </a>
-                </div>
+        <div class="export-dropdown">
+            <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.8rem; border-radius: 9999px;">
+                &darr; Export Report <span style="font-size: 0.62rem;">&#9662;</span>
+            </button>
+            <div class="export-dropdown-content">
+                <a href="{% url 'capacity_infra_print' %}?node_select={{ selected_node|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&download=true" target="_blank">Export PDF Report</a>
+                <a href="{% url 'capacity_infra_excel' %}?node_select={{ selected_node|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}">Export Excel Summary</a>
             </div>
         </div>
         {% else %}
-        <!-- Database Filter Form -->
-        <form method="GET" style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap; margin: 0;">
+        <form method="GET" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0;">
             <input type="hidden" name="tab" value="database">
-            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-size: 0.72rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">Database Scope</label>
-                <select name="database" onchange="this.form.submit()" style="padding: 0.45rem 1.75rem 0.45rem 0.75rem; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; font-family: inherit; font-size: 0.85rem; background: #fff;">
-                    <option value="" {% if not current_db %}selected{% endif %}>All Databases</option>
-                    <option value="Oracle" {% if current_db == 'Oracle' %}selected{% endif %}>Oracle (nmsinfra)</option>
-                    <option value="MySQL" {% if current_db == 'MySQL' %}selected{% endif %}>MySQL</option>
-                    <option value="MS SQL Server" {% if current_db == 'MS SQL Server' %}selected{% endif %}>MS SQL Server</option>
-                    <option value="PostgreSQL" {% if current_db == 'PostgreSQL' %}selected{% endif %}>PostgreSQL (CCIS)</option>
-                </select>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-size: 0.72rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">Start Date</label>
-                <input type="date" name="start_date" value="{{ start_date }}" onchange="this.form.submit()" style="padding: 0.45rem 0.75rem; font-weight: 600; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; font-family: inherit; font-size: 0.85rem;">
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-                <label style="font-size: 0.72rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">End Date</label>
-                <input type="date" name="end_date" value="{{ end_date }}" onchange="this.form.submit()" style="padding: 0.45rem 0.75rem; font-weight: 600; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; font-family: inherit; font-size: 0.85rem;">
-            </div>
+            <select name="database" onchange="this.form.submit()" class="filter-pill-select" aria-label="Database Scope">
+                <option value="" {% if not current_db %}selected{% endif %}>All Databases</option>
+                <option value="Oracle" {% if current_db == 'Oracle' %}selected{% endif %}>Oracle (nmsinfra)</option>
+                <option value="MySQL" {% if current_db == 'MySQL' %}selected{% endif %}>MySQL</option>
+                <option value="MS SQL Server" {% if current_db == 'MS SQL Server' %}selected{% endif %}>MS SQL Server</option>
+                <option value="PostgreSQL" {% if current_db == 'PostgreSQL' %}selected{% endif %}>PostgreSQL (CCIS)</option>
+            </select>
+            <input type="date" name="start_date" value="{{ start_date }}" onchange="this.form.submit()" class="filter-pill-input" title="Start Date" aria-label="Start Date">
+            <input type="date" name="end_date" value="{{ end_date }}" onchange="this.form.submit()" class="filter-pill-input" title="End Date" aria-label="End Date">
             {% if start_date or end_date or current_db %}
-            <div style="display: flex; flex-direction: column; gap: 0.25rem; align-self: flex-end;">
-                <a href="?tab=database" class="btn btn-secondary" style="padding: 0.45rem 1rem; font-size: 0.85rem; font-weight: 600; background: #e2e8f0; color: #475569; border: none; text-decoration: none; border-radius: 4px; text-align: center; height: 34px; line-height: 20px;">Reset</a>
-            </div>
+            <a href="?tab=database" class="pill-tab" style="background: #ffffff; border: 1px solid #e2e8f0; color: #475569; padding: 0.42rem 0.85rem;">Reset</a>
             {% endif %}
         </form>
-        <!-- Export Dropdown -->
-        <div style="display: flex; flex-direction: column; gap: 0.25rem; align-self: flex-end;">
-            <div class="export-dropdown">
-                <button class="btn btn-primary" type="button" style="display: flex; align-items: center; gap: 0.35rem; padding: 0.45rem 1.25rem; font-size: 0.85rem; background-color: var(--primary-navy); border-color: var(--primary-navy); cursor: pointer; border-radius: 4px; font-weight: 600; color: #fff; height: 34px; line-height: 20px;">
-                    Export Report <span style="font-size: 0.7rem; margin-left: 0.25rem;">▼</span>
-                </button>
-                <div class="export-dropdown-content">
-                    <a href="{% url 'capacity_print' %}?database={{ current_db }}&start_date={{ start_date }}&end_date={{ end_date }}&download=true" target="_blank">
-                        Export PDF
-                    </a>
-                    <a href="{% url 'capacity_excel' %}?database={{ current_db }}&start_date={{ start_date }}&end_date={{ end_date }}">
-                        Export Excel
-                    </a>
-                </div>
+        <div class="export-dropdown">
+            <button class="btn btn-primary" type="button" style="padding: 0.44rem 1rem; font-size: 0.8rem; border-radius: 9999px;">
+                &darr; Export Report <span style="font-size: 0.62rem;">&#9662;</span>
+            </button>
+            <div class="export-dropdown-content">
+                <a href="{% url 'capacity_print' %}?database={{ current_db|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}&download=true" target="_blank">Export PDF Report</a>
+                <a href="{% url 'capacity_excel' %}?database={{ current_db|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}">Export Excel Summary</a>
             </div>
         </div>
-
         {% if is_admin or perms.api.add_capacityplanning %}
-        <div style="display: flex; flex-direction: column; gap: 0.25rem; align-self: flex-end;">
-            <a href="{% url 'capacity_create' %}" class="btn btn-primary" style="background-color: var(--primary-navy); border-color: var(--primary-navy); padding: 0.45rem 1.25rem; font-weight: 600; height: 34px; line-height: 20px;">+ New Record</a>
-        </div>
+        <a href="{% url 'capacity_create' %}" class="btn" style="background: #70B300; color: #ffffff; padding: 0.44rem 1rem; font-size: 0.8rem; border-radius: 9999px; font-weight: 700; text-decoration: none;">+ New Record</a>
         {% endif %}
         {% endif %}
     </div>
-</div>
-
-<!-- Scope Filter Tabs: Database Capacity vs Infrastructure Storage Capacity -->
-<div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.65rem;">
-    {% if can_view_db_capacity %}
-    <a href="?tab=database{% if current_db %}&database={{ current_db }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" 
-       style="padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600; text-decoration: none; border-radius: 6px; transition: all 0.2s;
-              {% if current_tab == 'database' %}background: var(--primary-navy); color: #fff;{% else %}background: #f1f5f9; color: #475569;{% endif %}">
-        Database Capacity ({{ total_db_capacity_count }})
-    </a>
-    {% endif %}
-    {% if can_view_infra_capacity %}
-    <a href="?tab=infrastructure{% if selected_node != 'All Nodes' %}&node_select={{ selected_node }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" 
-       style="padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600; text-decoration: none; border-radius: 6px; transition: all 0.2s;
-              {% if current_tab == 'infrastructure' %}background: var(--primary-navy); color: #fff;{% else %}background: #f1f5f9; color: #475569;{% endif %}">
-        Infrastructure Storage Capacity ({{ total_infra_capacity_count }})
-    </a>
-    {% endif %}
 </div>
 
 {% if current_tab == 'infrastructure' %}
 <!-- ========================================== -->
-<!-- INFRASTRUCTURE STORAGE CAPACITY VIEW       -->
+<!-- INFRASTRUCTURE STORAGE CAPACITY (BENTO)    -->
 <!-- ========================================== -->
 
-<!-- Infrastructure Overall Summary Card -->
-<div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.15rem 1.5rem; box-shadow: var(--shadow); display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Provisioned Storage</span>
-        <strong style="color: #0f172a; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">{{ kpi_total_storage_gb }} GB</strong>
-        <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.1rem;">Total monitored disk capacity</span>
+<!-- Row 1: 4-Card Bento Summary Strip -->
+<div class="bento-grid-4">
+    <div class="hero-navy-card">
+        <div class="hero-decor-circle"></div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+            <div>
+                <div style="font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.72);">Provisioned Storage</div>
+                <div style="font-size: 0.74rem; color: rgba(255,255,255,0.68); margin-top: 0.12rem;">{{ selected_node }}</div>
+            </div>
+            <span class="status-pill" style="background: rgba(255,255,255,0.16); color: #ffffff;">{{ infra_host_nodes|length }} {% if is_cluster_drilldown %}Hosts{% else %}Clusters{% endif %}</span>
+        </div>
+        <div style="margin: 0.9rem 0;">
+            <div class="tabular-nums" style="font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.08;">{{ kpi_total_storage_display }}</div>
+            <div class="tabular-nums" style="font-size: 0.74rem; color: rgba(255,255,255,0.78); margin-top: 0.25rem;">{{ kpi_total_storage_gb }} GB raw monitored</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.65rem; border-top: 1px solid rgba(255,255,255,0.16); font-size: 0.74rem;">
+            <span class="tabular-nums" style="color: rgba(255,255,255,0.8);">{{ kpi_total_logical_cpus }} vCPUs</span>
+            <span class="tabular-nums" style="font-weight: 700; color: #F2A900;">{{ kpi_total_ram_display }} RAM</span>
+        </div>
     </div>
 
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Used Storage</span>
-        <strong style="color: #0f172a; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">{{ kpi_used_storage_gb }} GB</strong>
-        <span style="font-size: 0.72rem; color: #f59e0b; font-weight: 600; margin-top: 0.1rem;">{{ kpi_storage_used_pct }}% utilised</span>
+    <div class="bento-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Used Storage</span>
+            <span class="status-pill {% if kpi_storage_used_pct >= 90 %}pill-red{% elif kpi_storage_used_pct >= 80 %}pill-amber{% else %}pill-navy{% endif %} tabular-nums">{{ kpi_storage_used_pct }}%</span>
+        </div>
+        <div style="margin: 0.8rem 0;">
+            <div class="tabular-nums" style="font-size: 1.85rem; font-weight: 700; color: #00205B; line-height: 1.1;">{{ kpi_used_storage_display }}</div>
+            <div class="tabular-nums" style="font-size: 0.74rem; color: #64748b; margin-top: 0.22rem;">{{ kpi_used_storage_gb }} GB allocated</div>
+        </div>
+        <div class="bar-track">
+            <div class="bar-fill" style="width: {{ kpi_storage_used_pct }}%; background: {% if kpi_storage_used_pct >= 90 %}#dc2626{% elif kpi_storage_used_pct >= 80 %}#F2A900{% else %}#00205B{% endif %};"></div>
+            <div class="bar-tick" style="left: 80%;"></div>
+        </div>
     </div>
 
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Available Free Space</span>
-        <strong style="color: #137333; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">{{ kpi_free_storage_gb }} GB</strong>
-        <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.1rem;">Remaining headroom</span>
+    <div class="bento-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Available Headroom</span>
+            <span class="status-pill pill-green">Free Space</span>
+        </div>
+        <div style="margin: 0.8rem 0;">
+            <div class="tabular-nums" style="font-size: 1.85rem; font-weight: 700; color: #3f6e00; line-height: 1.1;">{{ kpi_free_storage_display }}</div>
+            <div class="tabular-nums" style="font-size: 0.74rem; color: #64748b; margin-top: 0.22rem;">{{ kpi_free_storage_gb }} GB unallocated</div>
+        </div>
+        <div style="font-size: 0.73rem; color: #64748b; border-top: 1px solid #f1f5f9; padding-top: 0.55rem;">
+            80% threshold marker shown on all tier bars
+        </div>
     </div>
 
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Host Compute Pools</span>
-        <strong style="color: #0f172a; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">{{ kpi_total_logical_cpus }} Cores</strong>
-        <span style="font-size: 0.72rem; color: #64748b; margin-top: 0.1rem;">{{ kpi_total_ram_gb }} GB Total RAM</span>
+    <div class="bento-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Storage Pools &amp; Ceph</span>
+            <span class="status-pill pill-slate">{{ infra_storage_pools|length }} Pools</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.45rem; margin: 0.6rem 0;">
+            {% for cs in ceph_summaries %}
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem;">
+                    <strong style="color: #00205B;">{{ cs.label }}</strong>
+                    <span class="status-pill {% if cs.status == 'Healthy' %}pill-green{% elif cs.status == 'Critical' %}pill-red{% else %}pill-amber{% endif %} tabular-nums">{{ cs.osds_up }}/{{ cs.osds_total }} OSDs</span>
+                </div>
+            {% empty %}
+                <div style="font-size: 0.84rem; font-weight: 700; color: #00205B;">{{ kpi_nodes_healthy }}</div>
+                <div style="font-size: 0.74rem; color: #64748b;">Shared SAN / NFS pools healthy</div>
+            {% endfor %}
+        </div>
+        <div style="font-size: 0.73rem; color: #64748b; border-top: 1px solid #f1f5f9; padding-top: 0.55rem;">
+            Switch below between Cluster Tiers &amp; Pools
+        </div>
     </div>
 </div>
 
-<!-- Storage Capacity, Used, Free & Utilisation by Node (3 Disk Tiers) -->
-<div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); margin-bottom: 1.5rem;">
-    <div style="margin-bottom: 1rem;">
-        <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--primary-navy);">
-            Storage Capacity, Used, Free &amp; Utilisation by Node (3 Disk Tiers)
-        </h3>
-        <p style="margin: 0.2rem 0 0 0; color: #64748b; font-size: 0.78rem;">Live storage allocation and consumption across Shared, Data/LVM, and Local/OS tiers with 24h delta and headroom forecasting.</p>
+<!-- Row 2: 2x2 Cluster Storage Bento Cards / Pools Toggle -->
+<div class="bento-card" style="margin-bottom: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #00205B;">
+                {% if is_cluster_drilldown %}{{ selected_node }} Physical Host Storage Tiers{% else %}Storage Allocation &amp; Headroom by Cluster{% endif %}
+            </h3>
+            <div style="font-size: 0.74rem; color: #64748b;">
+                {% if is_cluster_drilldown %}Member host disk tiers, 24h delta &amp; runway forecasting{% else %}Click any cluster header to drill into physical member hosts{% endif %}
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+            {% if selected_node != 'All Nodes' %}
+            <a href="?tab=infrastructure" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&larr; All Nodes</a>
+            {% endif %}
+            {% if infra_storage_pools %}
+            <div class="pill-group">
+                <button type="button" onclick="switchCapStorageView('tiers', this)" class="pill-tab cap-view-tab active">{% if is_cluster_drilldown %}Host Tiers ({{ infra_host_nodes|length }}){% else %}Cluster Tiers ({{ infra_host_nodes|length }}){% endif %}</button>
+                <button type="button" onclick="switchCapStorageView('pools', this)" class="pill-tab cap-view-tab">Storage &amp; Ceph Pools ({{ infra_storage_pools|length }})</button>
+            </div>
+            {% endif %}
+        </div>
     </div>
 
-    <div style="display: flex; flex-direction: column; gap: 1.15rem;">
-        {% for node in filtered_nodes %}
-        <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem 1.25rem; background: #ffffff;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.65rem;">
+    <div id="capTierPane" class="bento-grid-2">
+        {% for node in infra_host_nodes %}
+        <div class="cluster-card">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.65rem; flex-wrap: wrap;">
                 <div>
-                    <strong style="color: var(--primary-navy); font-size: 0.95rem;">
-                        {% if node.node_name == 'OLKVM' %}OLKVM{% else %}{{ node.node_name }} &mdash; {{ node.display_name }}{% endif %}
-                    </strong>
-                    <span style="color: #64748b; font-size: 0.78rem; margin-left: 0.5rem;">&bull; {{ node.hosted_systems }}</span>
+                    {% if not is_cluster_drilldown %}
+                        <a href="?tab=infrastructure&node_select={{ node.node_name|urlencode }}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" style="font-weight: 700; font-size: 0.96rem; color: #00205B; text-decoration: none;" title="Drill into {{ node.display_name }} physical hosts">
+                            {% if node.node_name == 'OLKVM' %}OLKVM{% else %}{{ node.display_name }}{% endif %} &rarr;
+                        </a>
+                    {% else %}
+                        <span style="font-weight: 700; font-size: 0.96rem; color: #00205B;">{{ node.display_name }}</span>
+                    {% endif %}
+                    <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.12rem;">{{ node.hosted_systems }}</div>
                 </div>
-                <div style="font-size: 0.78rem; color: #475569; font-weight: 600;">
-                    Node-Local Storage: <strong>{{ node.local_disk_used_gb }} / {{ node.local_disk_capacity_gb }} GB ({{ node.local_disk_util_pct }}%)</strong> &bull; Total w/ Shared: <strong>{{ node.total_disk_used_gb }} / {{ node.total_disk_capacity_gb }} GB</strong>
-                </div>
+                <span class="status-pill pill-navy tabular-nums" title="Node-Local: {{ node.local_used_display }} / {{ node.local_cap_display }} | Total w/ Shared: {{ node.total_used_display }} / {{ node.total_cap_display }}">
+                    Local {{ node.local_disk_util_pct }}% &bull; Total {{ node.total_used_display }}
+                </span>
             </div>
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem;">
+            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
                 {% for d in node.disks %}
-                <div style="display: flex; flex-direction: column; gap: 0.35rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem 1rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <strong style="font-size: 0.8rem; color: #0f172a;">{{ d.type }}</strong>
-                        <span style="font-size: 0.72rem; font-weight: 700;
-                                    {% if d.status == 'Healthy' %}color: #137333;
-                                    {% elif d.status == 'Warning' %}color: #b06000;
-                                    {% elif d.status == 'Critical' %}color: #c5221f;
-                                    {% else %}color: #64748b;{% endif %}">
-                            {{ d.percent }}% ({{ d.status }})
+                <div class="tier-row">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 0.78rem; font-weight: 700; color: #1e293b;">{{ d.type }}</span>
+                        <span class="tabular-nums" style="font-size: 0.76rem; font-weight: 700; color: {% if d.percent >= 90 %}#b91c1c{% elif d.percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">
+                            {{ d.percent }}%
                         </span>
                     </div>
-
-                    <div style="background: #e2e8f0; border-radius: 9999px; height: 7px; overflow: hidden; margin: 0.25rem 0;">
-                        <div style="height: 100%; border-radius: 9999px; width: {{ d.percent }}%;
-                                    {% if d.percent > 90 %}background-color: #ef4444;
-                                    {% elif d.percent > 80 %}background-color: #f59e0b;
-                                    {% else %}background-color: #10b981;{% endif %}"></div>
+                    <div class="bar-track">
+                        <div class="bar-fill" style="width: {{ d.percent }}%; background: {% if d.percent >= 90 %}#dc2626{% elif d.percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                        <div class="bar-tick" style="left: 80%;"></div>
                     </div>
-
-                    <div style="display: flex; justify-content: space-between; font-size: 0.74rem; color: #475569;">
-                        <span>Used: <strong style="color: #0f172a;">{{ d.used_gb }} GB</strong></span>
-                        <span>Free: <strong style="color: #137333;">{{ d.free_gb }} GB</strong></span>
-                        <span>Cap: <strong>{{ d.size_gb }} GB</strong></span>
-                    </div>
-
-                    <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: #64748b; margin-top: 0.15rem; padding-top: 0.25rem; border-top: 1px dashed #e2e8f0;">
-                        <span>24h: <strong style="{% if d.delta_24h_gb and d.delta_24h_gb > 0 %}color: #ef4444;{% elif d.delta_24h_gb and d.delta_24h_gb < 0 %}color: #10b981;{% else %}color: #64748b;{% endif %}">
-                            {% if d.delta_24h_gb is not None %}{% if d.delta_24h_gb > 0 %}+{% endif %}{{ d.delta_24h_gb }} GB{% else %}&mdash;{% endif %}
-                        </strong></span>
-                        <span>Headroom: <strong title="Projected operational runway before storage exhaustion at current daily consumption rate" style="{% if d.runway_badge == 'critical' %}color: #dc2626;{% elif d.runway_badge == 'warning' %}color: #d97706;{% elif d.runway_badge == 'healthy' %}color: #16a34a;{% elif d.runway_badge == 'stable' %}color: #0284c7;{% else %}color: #64748b;{% endif %}">{{ d.runway_text }}</strong></span>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.71rem; color: #64748b;">
+                        <span class="tabular-nums">Used <strong style="color: #0f172a;">{{ d.used_display }}</strong> &bull; Free <strong style="color: #3f6e00;">{{ d.free_display }}</strong> &bull; Cap <strong>{{ d.size_display }}</strong></span>
+                        <span class="tabular-nums">
+                            {% if d.delta_24h_gb is not None %}
+                                24h <strong style="color: {% if d.delta_24h_gb > 0 %}#dc2626{% elif d.delta_24h_gb < 0 %}#3f6e00{% else %}#64748b{% endif %};">{% if d.delta_24h_gb > 0 %}+{% endif %}{{ d.delta_24h_gb }} GB</strong> &bull;
+                            {% endif %}
+                            Runway <strong style="color: {% if d.runway_badge == 'critical' %}#b91c1c{% elif d.runway_badge == 'warning' %}#925800{% elif d.runway_badge == 'healthy' %}#3f6e00{% elif d.runway_badge == 'stable' %}#00205B{% else %}#64748b{% endif %};">{{ d.runway_text|default:"Baseline" }}</strong>
+                        </span>
                     </div>
                 </div>
                 {% endfor %}
@@ -346,117 +504,115 @@
         </div>
         {% endfor %}
     </div>
+
+    {% if infra_storage_pools %}
+    <div id="capPoolPane" class="bento-grid-2 cap-hidden">
+        {% for pool in infra_storage_pools %}
+        <div class="cluster-card" style="padding: 1rem 1.2rem; gap: 0.45rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                <div>
+                    <span style="font-weight: 700; font-size: 0.88rem; color: #00205B;">{{ pool.label }}</span>
+                    <div style="font-size: 0.72rem; color: #64748b;">{{ pool.detail }}</div>
+                </div>
+                <strong class="tabular-nums" style="font-size: 0.92rem; color: {% if pool.percent >= 90 %}#b91c1c{% elif pool.percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ pool.percent }}%</strong>
+            </div>
+            <div class="bar-track">
+                <div class="bar-fill" style="width: {{ pool.percent }}%; background: {% if pool.percent >= 90 %}#dc2626{% elif pool.percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                <div class="bar-tick" style="left: 80%;"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
 </div>
 
-<!-- Node Capacity Records Table (Matching Capacity Tab Format) -->
-<div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.25rem; box-shadow: var(--shadow); margin-bottom: 1.5rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
-        <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--primary-navy);">Node Infrastructure Capacity Records</h3>
+<!-- Row 3: Clean Bento Records Table -->
+<div class="bento-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #00205B;">Node Infrastructure Capacity Records</h3>
+            <div style="font-size: 0.74rem; color: #64748b;">Consolidated shared SAN/Ceph and local datastore snapshots</div>
+        </div>
     </div>
 
     <div style="overflow-x: auto;">
-        <table class="modern-table">
+        <table class="bento-table">
             <thead>
                 <tr>
                     <th>Timestamp</th>
-                    <th>Node</th>
+                    <th>Cluster / Node</th>
                     <th>Storage Tier</th>
-                    <th>Capacity</th>
-                    <th>Used</th>
-                    <th>Free</th>
-                    <th>Utilisation %</th>
-                    <th>24h Delta</th>
-                    <th>24h Delta %</th>
-                    <th title="Projected operational runway before volume exhaustion at current consumption rate">Headroom</th>
+                    <th style="text-align: center;">Capacity</th>
+                    <th style="text-align: center;">Used</th>
+                    <th style="text-align: center;">Free</th>
+                    <th style="text-align: center;">Util %</th>
+                    <th style="text-align: center;">24h Delta</th>
+                    <th style="text-align: right;">Headroom</th>
                 </tr>
             </thead>
             <tbody>
                 {% for cap in node_capacity_records %}
                 <tr>
-                    <td style="vertical-align: middle;">
-                        <div style="font-weight: 600; color: #0f172a;">{{ cap.date|date:"d M Y" }}</div>
-                        <div style="font-size: 0.72rem; color: #64748b; margin-top: 0.1rem;">{{ cap.updated_at|time:"H:i"|default:"00:00" }}</div>
+                    <td>
+                        <div style="font-weight: 700; color: #0f172a;">{{ cap.date|date:"d M Y" }}</div>
+                        <div style="font-size: 0.7rem; color: #94a3b8;">{{ cap.updated_at|time:"H:i"|default:"00:00" }}</div>
                     </td>
                     <td>
                         {% if cap.node_name == 'OLKVM' %}
-                            <strong>OLKVM</strong>
-                            <div style="font-size: 0.72rem; color: #64748b; font-weight: normal; margin-top: 0.1rem;">{{ cap.hosted_systems }}</div>
+                            <div style="font-weight: 700; color: #00205B;">OLKVM</div>
+                            <div style="font-size: 0.7rem; color: #64748b;">{{ cap.hosted_systems }}</div>
+                        {% elif cap.node_name == cap.display_name %}
+                            <div style="font-weight: 700; color: #00205B;">{{ cap.display_name }}</div>
+                            <div style="font-size: 0.7rem; color: #64748b;">{{ cap.hosted_systems }}</div>
                         {% else %}
-                            <strong>{{ cap.node_name }} &mdash; {{ cap.display_name }}</strong>
+                            <div style="font-weight: 700; color: #00205B;">{{ cap.display_name }}</div>
+                            <div style="font-size: 0.7rem; color: #64748b;">{{ cap.node_name }}</div>
                         {% endif %}
                     </td>
                     <td style="color: #475569;">{{ cap.storage_tier }}</td>
-                    <td>{{ cap.capacity_gb }} GB</td>
-                    <td>{{ cap.used_gb }} GB</td>
-                    <td>{{ cap.free_gb }} GB</td>
-                    <td style="font-weight: bold; color: var(--primary-navy);">{{ cap.used_percent }}%</td>
-                    <td>
+                    <td style="text-align: center;" class="tabular-nums" title="{{ cap.capacity_gb }} GB">{{ cap.capacity_display }}</td>
+                    <td style="text-align: center;" class="tabular-nums" title="{{ cap.used_gb }} GB">{{ cap.used_display }}</td>
+                    <td style="text-align: center; color: #3f6e00;" class="tabular-nums" title="{{ cap.free_gb }} GB">{{ cap.free_display }}</td>
+                    <td style="text-align: center; font-weight: 700; color: {% if cap.used_percent >= 90 %}#b91c1c{% elif cap.used_percent >= 80 %}#925800{% else %}#00205B{% endif %};" class="tabular-nums">{{ cap.used_percent }}%</td>
+                    <td style="text-align: center;" class="tabular-nums">
                         {% if cap.delta_24h_gb is not None %}
                             {% if cap.delta_24h_gb > 0 %}
-                                <span style="color: #ef4444; font-weight: 600;">+{{ cap.delta_24h_gb }} GB</span>
+                                <span style="color: #dc2626;">+{{ cap.delta_24h_gb }} GB</span>
                             {% elif cap.delta_24h_gb < 0 %}
-                                <span style="color: #10b981; font-weight: 600;">{{ cap.delta_24h_gb }} GB</span>
+                                <span style="color: #3f6e00;">{{ cap.delta_24h_gb }} GB</span>
                             {% else %}
-                                <span style="color: #64748b; font-weight: 600;">0.00 GB</span>
+                                <span style="color: #64748b;">0.0 GB</span>
                             {% endif %}
                         {% else %}
-                            <span style="color: #64748b; font-weight: 600;">&mdash;</span>
+                            <span style="color: #94a3b8;">&mdash;</span>
                         {% endif %}
                     </td>
-                    <td style="font-weight: 600;">
-                        {% if cap.delta_24h_percent is not None %}
-                            {% if cap.delta_24h_percent > 0 %}
-                                <span style="color: #ef4444;">+{{ cap.delta_24h_percent }}%</span>
-                            {% elif cap.delta_24h_percent < 0 %}
-                                <span style="color: #10b981;">{{ cap.delta_24h_percent }}%</span>
-                            {% else %}
-                                <span style="color: #64748b;">0.00%</span>
-                            {% endif %}
-                        {% else %}
-                            <span style="color: #64748b;">&mdash;</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        <span style="font-size: 0.82rem; font-weight: 700;
-                            {% if cap.runway_badge == 'critical' %}color: #dc2626;
-                            {% elif cap.runway_badge == 'warning' %}color: #d97706;
-                            {% elif cap.runway_badge == 'healthy' %}color: #16a34a;
-                            {% elif cap.runway_badge == 'stable' %}color: #0284c7;
-                            {% else %}color: #64748b;{% endif %}">
-                            {{ cap.runway_text }}
+                    <td style="text-align: right;">
+                        <span style="font-weight: 700; color: {% if cap.runway_badge == 'critical' %}#b91c1c{% elif cap.runway_badge == 'warning' %}#925800{% elif cap.runway_badge == 'healthy' %}#3f6e00{% elif cap.runway_badge == 'stable' %}#00205B{% else %}#64748b{% endif %};">
+                            {{ cap.runway_text|default:"Baseline" }}
                         </span>
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="10" style="text-align: center; padding: 2rem; color: #64748b;">No node capacity tracking records found.</td>
-                </tr>
+                <tr><td colspan="9" style="text-align: center; padding: 2rem; color: #94a3b8;">No node capacity tracking records found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 
-    <!-- Infrastructure Capacity Pagination Controls -->
     {% if node_cap_page_obj.has_other_pages %}
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;">
-        <div style="color: #64748b; font-size: 0.875rem;">
-            Showing page <strong>{{ node_cap_page_obj.number }}</strong> of <strong>{{ node_cap_page_obj.paginator.num_pages }}</strong> ({{ total_infra_capacity_count }} records)
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.15rem; padding-top: 0.9rem; border-top: 1px solid #f1f5f9; flex-wrap: wrap; gap: 0.65rem;">
+        <div style="color: #64748b; font-size: 0.8rem;">
+            Page <strong style="color: #00205B;">{{ node_cap_page_obj.number }}</strong> of <strong>{{ node_cap_page_obj.paginator.num_pages }}</strong> ({{ total_infra_capacity_count }} records)
         </div>
-        <div style="display: flex; gap: 0.5rem;">
+        <div style="display: flex; gap: 0.45rem;">
             {% if node_cap_page_obj.has_previous %}
-                <a href="?tab=infrastructure&page=1{% if selected_node %}&node_select={{ selected_node }}{% endif %}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">&laquo; First</a>
-                <a href="?tab=infrastructure&page={{ node_cap_page_obj.previous_page_number }}{% if selected_node %}&node_select={{ selected_node }}{% endif %}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">Previous</a>
-            {% else %}
-                <span class="btn btn-secondary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; font-size: 0.8rem;">&laquo; First</span>
-                <span class="btn btn-secondary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; font-size: 0.8rem;">Previous</span>
+                <a href="?tab=infrastructure&page=1{% if selected_node %}&node_select={{ selected_node|urlencode }}{% endif %}" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&laquo; First</a>
+                <a href="?tab=infrastructure&page={{ node_cap_page_obj.previous_page_number }}{% if selected_node %}&node_select={{ selected_node|urlencode }}{% endif %}" class="pill-tab" style="background: #f1f5f9; color: #00205B;">Previous</a>
             {% endif %}
-
             {% if node_cap_page_obj.has_next %}
-                <a href="?tab=infrastructure&page={{ node_cap_page_obj.next_page_number }}{% if selected_node %}&node_select={{ selected_node }}{% endif %}" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; background-color: var(--primary-navy); border-color: var(--primary-navy);">Next</a>
-                <a href="?tab=infrastructure&page={{ node_cap_page_obj.paginator.num_pages }}{% if selected_node %}&node_select={{ selected_node }}{% endif %}" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; background-color: var(--primary-navy); border-color: var(--primary-navy);">Last &raquo;</a>
-            {% else %}
-                <span class="btn btn-primary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; background: #cbd5e1; font-size: 0.8rem;">Next</span>
-                <span class="btn btn-primary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; background: #cbd5e1; font-size: 0.8rem;">Last &raquo;</span>
+                <a href="?tab=infrastructure&page={{ node_cap_page_obj.next_page_number }}{% if selected_node %}&node_select={{ selected_node|urlencode }}{% endif %}" class="pill-tab active">Next</a>
+                <a href="?tab=infrastructure&page={{ node_cap_page_obj.paginator.num_pages }}{% if selected_node %}&node_select={{ selected_node|urlencode }}{% endif %}" class="pill-tab active">Last &raquo;</a>
             {% endif %}
         </div>
     </div>
@@ -465,80 +621,104 @@
 
 {% else %}
 <!-- ========================================== -->
-<!-- DATABASE CAPACITY VIEW                     -->
+<!-- DATABASE CAPACITY VIEW (BENTO)             -->
 <!-- ========================================== -->
 
-<!-- Database Overall Summary Card -->
-<div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.15rem 1.5rem; box-shadow: var(--shadow); display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
-    <!-- 1. Current Capacity -->
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Current Capacity</span>
-        <strong style="color: #0f172a; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">{{ kpi_capacity }} GB</strong>
-        <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.1rem;">{% if current_db %}{{ current_db }} monitored storage{% else %}Total monitored storage{% endif %}</span>
+<!-- Row 1: 4-Card Bento KPI Strip -->
+<div class="bento-grid-4">
+    <div class="hero-navy-card">
+        <div class="hero-decor-circle"></div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+            <div>
+                <div style="font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.72);">Current Capacity</div>
+                <div style="font-size: 0.74rem; color: rgba(255,255,255,0.68); margin-top: 0.12rem;">{% if current_db %}{{ current_db }}{% else %}All 4 Engines{% endif %}</div>
+            </div>
+            <span class="status-pill" style="background: rgba(255,255,255,0.16); color: #ffffff;">Monitored</span>
+        </div>
+        <div style="margin: 0.9rem 0;">
+            <div class="tabular-nums" style="font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.08;">{{ kpi_capacity_display }}</div>
+            <div class="tabular-nums" style="font-size: 0.74rem; color: rgba(255,255,255,0.78); margin-top: 0.25rem;">{{ kpi_capacity }} GB total allocated</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.65rem; border-top: 1px solid rgba(255,255,255,0.16); font-size: 0.74rem;">
+            <span style="color: rgba(255,255,255,0.78);">Warning Threshold</span>
+            <span style="font-weight: 700; color: #F2A900;">80% Used</span>
+        </div>
     </div>
 
-    <!-- 2. Used Capacity -->
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Used Storage</span>
-        <strong style="color: #0f172a; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">{{ kpi_used_gb }} GB</strong>
-        <span style="font-size: 0.72rem; color: #f59e0b; font-weight: 600; margin-top: 0.1rem;">{{ kpi_used_percent }}% utilised</span>
+    <div class="bento-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Used Storage</span>
+            <span class="status-pill {% if kpi_used_percent >= 85 %}pill-red{% elif kpi_used_percent >= 70 %}pill-amber{% else %}pill-navy{% endif %} tabular-nums">{{ kpi_used_percent }}%</span>
+        </div>
+        <div style="margin: 0.8rem 0;">
+            <div class="tabular-nums" style="font-size: 1.85rem; font-weight: 700; color: #00205B; line-height: 1.1;">{{ kpi_used_display }}</div>
+            <div class="tabular-nums" style="font-size: 0.74rem; color: #64748b; margin-top: 0.22rem;">{{ kpi_used_gb }} GB consumed</div>
+        </div>
+        <div class="bar-track">
+            <div class="bar-fill" style="width: {{ kpi_used_percent }}%; background: {% if kpi_used_percent >= 85 %}#dc2626{% elif kpi_used_percent >= 70 %}#F2A900{% else %}#00205B{% endif %};"></div>
+            <div class="bar-tick" style="left: 80%;"></div>
+        </div>
     </div>
 
-    <!-- 3. Free Capacity -->
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Free Capacity</span>
-        <strong style="color: #0f172a; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">{{ kpi_free_gb }} GB</strong>
-        <span style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.1rem;">{% if current_db %}{{ current_db }} available storage{% else %}Available storage{% endif %}</span>
+    <div class="bento-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Free Capacity</span>
+            <span class="status-pill pill-green">Available</span>
+        </div>
+        <div style="margin: 0.8rem 0;">
+            <div class="tabular-nums" style="font-size: 1.85rem; font-weight: 700; color: #3f6e00; line-height: 1.1;">{{ kpi_free_display }}</div>
+            <div class="tabular-nums" style="font-size: 0.74rem; color: #64748b; margin-top: 0.22rem;">{{ kpi_free_gb }} GB remaining</div>
+        </div>
+        <div style="font-size: 0.73rem; color: #64748b; border-top: 1px solid #f1f5f9; padding-top: 0.55rem;">
+            {% if current_db %}{{ current_db }} available headroom{% else %}Combined fleet headroom{% endif %}
+        </div>
     </div>
 
-    <!-- 4. Monthly Growth -->
-    <div class="kpi-metric-col">
-        <span style="color: #64748b; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Growth This Month</span>
-        <strong style="color: {% if kpi_growth_gb > 0 %}#c5221f{% else %}#137333{% endif %}; font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 0.15rem;">
-            {% if kpi_growth_gb > 0 %}+{% endif %}{{ kpi_growth_gb }} GB
-        </strong>
-        <span style="font-size: 0.72rem; color: {% if kpi_growth_gb > 0 %}#c5221f{% else %}#137333{% endif %}; font-weight: 600; margin-top: 0.1rem;">
-            {% if kpi_growth_gb > 0 %}+{% endif %}{{ kpi_growth_percent }}%
-        </span>
+    <div class="bento-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Growth This Month</span>
+            <span class="status-pill {% if kpi_growth_gb > 0 %}pill-amber{% else %}pill-green{% endif %} tabular-nums">{% if kpi_growth_gb > 0 %}+{% endif %}{{ kpi_growth_percent }}%</span>
+        </div>
+        <div style="margin: 0.8rem 0;">
+            <div class="tabular-nums" style="font-size: 1.85rem; font-weight: 700; color: {% if kpi_growth_gb > 0 %}#b91c1c{% else %}#3f6e00{% endif %}; line-height: 1.1;">
+                {% if kpi_growth_gb > 0 %}+{% endif %}{{ kpi_growth_gb }} GB
+            </div>
+            <div style="font-size: 0.74rem; color: #64748b; margin-top: 0.22rem;">Monthly delta velocity</div>
+        </div>
+        <div style="font-size: 0.73rem; color: #64748b; border-top: 1px solid #f1f5f9; padding-top: 0.55rem;">
+            {% if forecast_info %}Runway: <strong style="color: #00205B;">{{ forecast_info.runway_text }}</strong>{% else %}Baseline velocity{% endif %}
+        </div>
     </div>
 </div>
 
-<!-- Database Utilisation Unified Card -->
-<div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); margin-bottom: 1.5rem;">
-    <h3 style="margin: 0 0 1.25rem 0; font-size: 0.95rem; font-weight: 700; color: var(--primary-navy);">Database Utilisation</h3>
-    
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
+<!-- Row 2: Database Engine Utilization Bento Card -->
+<div class="bento-card" style="margin-bottom: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+            <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Database Engine Storage Utilization</h3>
+            <div style="font-size: 0.74rem; color: #64748b;">Disk consumption and monthly growth by database engine (80% threshold marker)</div>
+        </div>
+    </div>
+
+    <div class="bento-grid-4" style="margin-bottom: 0;">
         {% for db in health_panels %}
         {% if not current_db or db.database == current_db %}
-        <div class="db-util-col">
+        <div class="cluster-card" style="padding: 1rem 1.15rem; gap: 0.55rem;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong style="color: var(--primary-navy); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.02em;">{{ db.database }}</strong>
-                <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-                            {% if db.status_class == 'success' %}color: #137333;
-                            {% elif db.status_class == 'warning' or db.status_class == 'orange' %}color: #d59400;
-                            {% else %}color: #c5221f;{% endif %}">
-                    {{ db.status }}
-                </span>
+                <strong style="color: #00205B; font-size: 0.88rem;">{{ db.database }}</strong>
+                <span class="status-pill {% if db.status_class == 'success' %}pill-green{% elif db.status_class == 'warning' or db.status_class == 'orange' %}pill-amber{% else %}pill-red{% endif %}">{{ db.status }}</span>
             </div>
-            
-            <!-- Progress Bar -->
-            <div style="background: #f1f5f9; border-radius: 9999px; height: 10px; position: relative; overflow: hidden; margin-bottom: 0.25rem; margin-top: 0.25rem;">
-                <div style="height: 100%; border-radius: 9999px; width: {{ db.used_percent }}%;
-                            {% if db.status_class == 'success' %}background-color: #10b981;
-                            {% elif db.status_class == 'warning' %}background-color: #f59e0b;
-                            {% elif db.status_class == 'orange' %}background-color: #ea580c;
-                            {% else %}background-color: #ef4444;{% endif %}">
-                </div>
+            <div class="bar-track">
+                <div class="bar-fill" style="width: {{ db.used_percent }}%; background: {% if db.status_class == 'success' %}#70B300{% elif db.status_class == 'warning' %}#F2A900{% elif db.status_class == 'orange' %}#ea580c{% else %}#dc2626{% endif %};"></div>
+                <div class="bar-tick" style="left: 80%;"></div>
             </div>
-            
-            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
-                <span style="color: #475569;"><strong style="color: #0f172a; font-weight: 600;">{{ db.used_percent }}%</strong> utilised</span>
-                <span style="color: #64748b;">{{ db.free_gb }} GB free</span>
+            <div style="display: flex; justify-content: space-between; font-size: 0.76rem; color: #475569;" class="tabular-nums">
+                <span><strong style="color: #00205B;">{{ db.used_percent }}%</strong> used</span>
+                <span>{{ db.free_display }} free</span>
             </div>
-            
-            <div style="font-size: 0.72rem; border-top: 1px solid rgba(90, 123, 156, 0.1); padding-top: 0.4rem; display: flex; justify-content: space-between; color: #64748b; margin-top: 0.25rem;">
-                <span>Size: <strong>{{ db.database_size_gb }} GB</strong></span>
-                <span>Monthly Growth: <strong style="color: {% if db.growth_gb > 0 %}#c5221f{% else %}#137333{% endif %};">{% if db.growth_gb > 0 %}+{% endif %}{{ db.growth_gb }} GB</strong></span>
+            <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: #64748b; border-top: 1px solid #f1f5f9; padding-top: 0.45rem;" class="tabular-nums">
+                <span>DB Size: <strong style="color: #0f172a;">{{ db.database_size_display }}</strong></span>
+                <span>Mo: <strong style="color: {% if db.growth_gb > 0 %}#dc2626{% else %}#3f6e00{% endif %};">{% if db.growth_gb > 0 %}+{% endif %}{{ db.growth_gb }} GB</strong></span>
             </div>
         </div>
         {% endif %}
@@ -546,86 +726,70 @@
     </div>
 </div>
 
-<!-- Growth Trend & Linear Forecast (2 Columns) -->
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-    <div>
-        <h3 style="margin: 0; font-size: 1rem; font-weight: 700; color: var(--primary-navy);">Capacity Forecast</h3>
-        <p style="margin: 0.15rem 0 0 0; color: #64748b; font-size: 0.82rem;">Predictive linear growth headroom analysis based on historical trend telemetry.</p>
-    </div>
-</div>
-
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
-    <!-- Column 1: Historical Growth Trend (SVG Line Chart) -->
-    <div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-            <strong style="color: var(--primary-navy); font-size: 0.88rem;">6-Month Size Growth ({{ trend_db }})</strong>
-            <span style="font-size: 0.72rem; color: #64748b;">Values in GB</span>
+<!-- Row 3: Capacity Forecast (2 Bento Cards) -->
+<div class="bento-grid-2" style="margin-bottom: 1rem;">
+    <div class="bento-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <div>
+                <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">6-Month Size Growth ({{ trend_db }})</h3>
+                <div style="font-size: 0.74rem; color: #64748b;">Logical database footprint progression (GB)</div>
+            </div>
         </div>
-        
         {% if trend_data_points %}
-        <div style="width: 100%; height: 160px; position: relative;">
+        <div style="width: 100%; height: 165px; position: relative;">
             <svg viewBox="0 0 400 130" style="width: 100%; height: 100%; overflow: visible;">
                 <line x1="30" y1="20" x2="380" y2="20" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="2" />
                 <line x1="30" y1="60" x2="380" y2="60" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="2" />
                 <line x1="30" y1="100" x2="380" y2="100" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="2" />
-                
                 {% if trend_polyline_points %}
-                <polyline fill="none" stroke="var(--primary-navy)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="{{ trend_polyline_points }}" />
+                <polyline fill="none" stroke="#00205B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="{{ trend_polyline_points }}" />
                 {% endif %}
-                
                 {% for pt in trend_data_points %}
-                <circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="4" fill="#ffffff" stroke="var(--primary-navy)" stroke-width="2" />
-                <text x="{{ pt.x }}" y="{{ pt.text_y }}" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">{{ pt.value }}</text>
-                <text x="{{ pt.x }}" y="125" font-size="10" font-weight="500" fill="#64748b" text-anchor="middle">{{ pt.name }}</text>
+                <circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="4.2" fill="#ffffff" stroke="#00205B" stroke-width="2.2" />
+                <text x="{{ pt.x }}" y="{{ pt.text_y }}" font-size="9.5" font-weight="700" fill="#1e293b" text-anchor="middle">{{ pt.value }}</text>
+                <text x="{{ pt.x }}" y="125" font-size="10" font-weight="600" fill="#64748b" text-anchor="middle">{{ pt.name }}</text>
                 {% endfor %}
             </svg>
         </div>
         {% else %}
-        <div style="height: 140px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.85rem;">
+        <div style="height: 140px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.84rem;">
             Insufficient historical data for {{ trend_db }}
         </div>
         {% endif %}
     </div>
 
-    <!-- Column 2: Predictive Forecast Card -->
-    <div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.25rem 1.5rem; box-shadow: var(--shadow); display: flex; flex-direction: column; justify-content: space-between;">
+    <div class="bento-card">
         <div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                <strong style="color: var(--primary-navy); font-size: 0.88rem;">Linear Projection Headroom</strong>
-                <span style="font-size: 0.72rem; color: #64748b;">Threshold: 80% Capacity</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+                <div>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Linear Projection Headroom</h3>
+                    <div style="font-size: 0.74rem; color: #64748b;">Predictive runway to 80% warning threshold</div>
+                </div>
+                <span class="status-pill pill-navy">Threshold: 80%</span>
             </div>
-            
             {% if forecast_info %}
-            <div style="display: flex; flex-direction: column; gap: 0.65rem; margin-top: 0.5rem;">
-                <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
-                    <span style="color: #64748b;">Target Scope:</span>
-                    <strong style="color: var(--primary-navy);">{{ forecast_info.database }}</strong>
+            <div style="display: flex; flex-direction: column; gap: 0.7rem; margin-top: 0.4rem;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.84rem;">
+                    <span style="color: #64748b;">Target Scope</span>
+                    <strong style="color: #00205B;">{{ forecast_info.database }}</strong>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
-                    <span style="color: #64748b;">Monthly Growth:</span>
-                    <strong style="color: #0f172a;">{% if forecast_info.monthly_burn > 0 %}+{% endif %}{{ forecast_info.monthly_burn }} GB/mo <span style="font-size: 0.75rem; font-weight: 400; color: #64748b;">(~{{ forecast_info.daily_burn }} GB/d)</span></strong>
+                <div style="display: flex; justify-content: space-between; font-size: 0.84rem;">
+                    <span style="color: #64748b;">Monthly Growth</span>
+                    <strong class="tabular-nums" style="color: #0f172a;">{% if forecast_info.monthly_burn > 0 %}+{% endif %}{{ forecast_info.monthly_burn }} GB/mo <span style="font-size: 0.75rem; font-weight: 500; color: #64748b;">(~{{ forecast_info.daily_burn }} GB/d)</span></strong>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
-                    <span style="color: #64748b;">Est. 80% Warning Date:</span>
+                <div style="display: flex; justify-content: space-between; font-size: 0.84rem;">
+                    <span style="color: #64748b;">Est. 80% Warning Date</span>
                     <strong style="color: #0f172a;">{{ forecast_info.est_date }}</strong>
                 </div>
             </div>
             {% else %}
-            <div style="color: #94a3b8; font-size: 0.85rem; padding: 1rem 0;">
-                No growth projection available.
-            </div>
+            <div style="color: #94a3b8; font-size: 0.85rem; padding: 1.5rem 0;">No growth projection available.</div>
             {% endif %}
         </div>
-
         {% if forecast_info %}
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9;">
-            <span style="font-size: 0.82rem; font-weight: 600; color: #475569;" title="Headroom remaining before disk is 100% full at current monthly consumption rate">Headroom:</span>
-            <span style="font-size: 0.88rem; font-weight: 700;
-                        {% if forecast_info.runway_badge == 'critical' %}color: #c5221f;
-                        {% elif forecast_info.runway_badge == 'warning' %}color: #d59400;
-                        {% elif forecast_info.runway_badge == 'healthy' %}color: #137333;
-                        {% elif forecast_info.runway_badge == 'stable' %}color: #0284c7;
-                        {% else %}color: #64748b;{% endif %}">
+            <span style="font-size: 0.82rem; font-weight: 600; color: #475569;">Projected Runway</span>
+            <span style="font-size: 0.92rem; font-weight: 700; color: {% if forecast_info.runway_badge == 'critical' %}#b91c1c{% elif forecast_info.runway_badge == 'warning' %}#925800{% elif forecast_info.runway_badge == 'healthy' %}#3f6e00{% elif forecast_info.runway_badge == 'stable' %}#00205B{% else %}#64748b{% endif %};">
                 {{ forecast_info.runway_text }}
             </span>
         </div>
@@ -633,123 +797,110 @@
     </div>
 </div>
 
-<!-- Database Capacity Records Table -->
-<div style="background: var(--pure-white); border: 1px solid rgba(90, 123, 156, 0.15); border-radius: 6px; padding: 1.25rem; box-shadow: var(--shadow);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
-        <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--primary-navy);">Monthly Capacity Planning Log</h3>
+<!-- Row 4: Monthly Capacity Planning Log Table -->
+<div class="bento-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #00205B;">Monthly Capacity Planning Log</h3>
+            <div style="font-size: 0.74rem; color: #64748b;">Historical tablespace growth, cumulative delta, and headroom timeline</div>
+        </div>
     </div>
 
     <div style="overflow-x: auto;">
-        <table class="modern-table">
+        <table class="bento-table">
             <thead>
                 <tr>
                     <th>Month</th>
                     <th>Database</th>
-                    <th>DB Size</th>
-                    <th>Available Free</th>
-                    <th>Total Disk</th>
-                    <th>Disk Used %</th>
-                    <th>Tablespace %</th>
-                    <th>Monthly Growth</th>
-                    <th>Growth %</th>
-                    <th title="Cumulative growth and percentage rate from the start of the selected period">Cumulative Growth</th>
-                    <th title="Estimated capacity headroom remaining before 100% disk exhaustion at current monthly burn rate">Headroom</th>
-                    <th style="text-align: left;">Largest Table</th>
+                    <th style="text-align: center;">DB Size</th>
+                    <th style="text-align: center;">Free</th>
+                    <th style="text-align: center;">Total Disk</th>
+                    <th style="text-align: center;">Disk Used</th>
+                    <th style="text-align: center;">Tablespace</th>
+                    <th style="text-align: center;">Monthly Delta</th>
+                    <th style="text-align: center;">Cumulative</th>
+                    <th style="text-align: center;">Headroom</th>
+                    <th>Largest Table</th>
                 </tr>
             </thead>
             <tbody>
                 {% for capacity in page_obj %}
                 <tr>
                     <td style="font-weight: 700; color: #0f172a;">{{ capacity.month|date:"M Y" }}</td>
-                    <td>
-                        <strong style="color: var(--primary-navy);">{{ capacity.database }}</strong>
-                    </td>
-                    <td>{{ capacity.database_size_gb }} GB</td>
-                    <td>{{ capacity.available_capacity_gb }} GB</td>
-                    <td>{{ capacity.disk_capacity_gb }} GB</td>
-                    <td style="font-weight: bold; color: var(--primary-navy);">{{ capacity.disk_used_percent }}%</td>
-                    <td style="font-weight: 600;">{{ capacity.tablespace_used_percent }}%</td>
-                    <td>
+                    <td style="font-weight: 700; color: #00205B;">{{ capacity.database }}</td>
+                    <td style="text-align: center;" class="tabular-nums">{{ capacity.database_size_gb }} GB</td>
+                    <td style="text-align: center; color: #3f6e00;" class="tabular-nums">{{ capacity.available_capacity_gb }} GB</td>
+                    <td style="text-align: center;" class="tabular-nums">{{ capacity.disk_capacity_gb }} GB</td>
+                    <td style="text-align: center; font-weight: 700; color: #00205B;" class="tabular-nums">{{ capacity.disk_used_percent }}%</td>
+                    <td style="text-align: center;" class="tabular-nums">{{ capacity.tablespace_used_percent }}%</td>
+                    <td style="text-align: center;" class="tabular-nums">
                         {% if capacity.growth_gb is not None %}
                             {% if capacity.growth_gb > 0 %}
-                                <span style="color: #ef4444; font-weight: 600;">+{{ capacity.growth_gb }} GB</span>
+                                <span style="color: #dc2626;">+{{ capacity.growth_gb }} GB</span>
                             {% elif capacity.growth_gb < 0 %}
-                                <span style="color: #10b981; font-weight: 600;">{{ capacity.growth_gb }} GB</span>
+                                <span style="color: #3f6e00;">{{ capacity.growth_gb }} GB</span>
                             {% else %}
-                                <span style="color: #64748b; font-weight: 600;">0.00 GB</span>
+                                <span style="color: #64748b;">0.00 GB</span>
                             {% endif %}
                         {% else %}
-                            <span style="color: #64748b; font-weight: 600;">&mdash;</span>
+                            <span style="color: #94a3b8;">&mdash;</span>
                         {% endif %}
                     </td>
-                    <td style="font-weight: 600;">
-                        {% if capacity.growth_percent is not None %}
-                            {{ capacity.growth_percent }}%
-                        {% else %}
-                            &mdash;
-                        {% endif %}
-                    </td>
-                    <td title="Cumulative growth since {{ capacity.baseline_month_label }} baseline">
+                    <td style="text-align: center;" class="tabular-nums" title="Cumulative growth since {{ capacity.baseline_month_label }} baseline">
                         {% if capacity.is_baseline_month %}
-                            <span style="color: #64748b; font-size: 0.78rem; font-weight: 600;">Baseline (0.00%)</span>
+                            <span style="color: #64748b; font-size: 0.74rem;">Baseline</span>
                         {% elif capacity.cumulative_growth_gb > 0 %}
-                            <span style="color: #0284c7; font-weight: 700;">+{{ capacity.cumulative_growth_percent }}%</span>
-                            <span style="color: #64748b; font-size: 0.74rem; font-weight: 500; display: block;">(+{{ capacity.cumulative_growth_gb }} GB)</span>
+                            <span style="color: #00205B;">+{{ capacity.cumulative_growth_percent }}%</span>
+                            <div style="font-size: 0.68rem; color: #94a3b8;">+{{ capacity.cumulative_growth_gb }} GB</div>
                         {% elif capacity.cumulative_growth_gb < 0 %}
-                            <span style="color: #10b981; font-weight: 700;">{{ capacity.cumulative_growth_percent }}%</span>
-                            <span style="color: #64748b; font-size: 0.74rem; font-weight: 500; display: block;">({{ capacity.cumulative_growth_gb }} GB)</span>
+                            <span style="color: #3f6e00;">{{ capacity.cumulative_growth_percent }}%</span>
+                            <div style="font-size: 0.68rem; color: #94a3b8;">{{ capacity.cumulative_growth_gb }} GB</div>
                         {% else %}
-                            <span style="color: #64748b; font-weight: 600;">0.00% (0.00 GB)</span>
+                            <span style="color: #64748b;">0.00%</span>
                         {% endif %}
                     </td>
-                    <td>
-                        <span style="font-size: 0.82rem; font-weight: 700;
-                            {% if capacity.runway_badge == 'critical' %}color: #dc2626;
-                            {% elif capacity.runway_badge == 'warning' %}color: #d97706;
-                            {% elif capacity.runway_badge == 'healthy' %}color: #16a34a;
-                            {% elif capacity.runway_badge == 'stable' %}color: #0284c7;
-                            {% else %}color: #64748b;{% endif %}">
+                    <td style="text-align: center;">
+                        <span style="font-weight: 700; color: {% if capacity.runway_badge == 'critical' %}#b91c1c{% elif capacity.runway_badge == 'warning' %}#925800{% elif capacity.runway_badge == 'healthy' %}#3f6e00{% elif capacity.runway_badge == 'stable' %}#00205B{% else %}#64748b{% endif %};">
                             {{ capacity.runway_text }}
                         </span>
                     </td>
-                    <td style="text-align: left; font-size: 0.78rem; color: #475569; max-width: 250px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" title="{{ capacity.largest_table }}">
+                    <td style="font-size: 0.76rem; color: #475569; max-width: 230px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" title="{{ capacity.largest_table }}">
                         {{ capacity.largest_table }}
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="12" style="text-align: center; padding: 2rem; color: #64748b;">No capacity tracking records found.</td>
-                </tr>
+                <tr><td colspan="11" style="text-align: center; padding: 2rem; color: #94a3b8;">No capacity tracking records found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 
-    <!-- Pagination Controls -->
     {% if page_obj.has_other_pages %}
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;">
-        <div style="color: #64748b; font-size: 0.875rem;">
-            Showing page <strong>{{ page_obj.number }}</strong> of <strong>{{ page_obj.paginator.num_pages }}</strong>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.15rem; padding-top: 0.9rem; border-top: 1px solid #f1f5f9; flex-wrap: wrap; gap: 0.65rem;">
+        <div style="color: #64748b; font-size: 0.8rem;">
+            Page <strong style="color: #00205B;">{{ page_obj.number }}</strong> of <strong>{{ page_obj.paginator.num_pages }}</strong>
         </div>
-        <div style="display: flex; gap: 0.5rem;">
+        <div style="display: flex; gap: 0.45rem;">
             {% if page_obj.has_previous %}
-                <a href="?page=1&tab=database{% if current_db %}&database={{ current_db }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">&laquo; First</a>
-                <a href="?page={{ page_obj.previous_page_number }}&tab=database{% if current_db %}&database={{ current_db }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">Previous</a>
-            {% else %}
-                <span class="btn btn-secondary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; font-size: 0.8rem;">&laquo; First</span>
-                <span class="btn btn-secondary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; font-size: 0.8rem;">Previous</span>
+                <a href="?page=1&tab=database{% if current_db %}&database={{ current_db|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&laquo; First</a>
+                <a href="?page={{ page_obj.previous_page_number }}&tab=database{% if current_db %}&database={{ current_db|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="pill-tab" style="background: #f1f5f9; color: #00205B;">Previous</a>
             {% endif %}
-
             {% if page_obj.has_next %}
-                <a href="?page={{ page_obj.next_page_number }}&tab=database{% if current_db %}&database={{ current_db }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; background-color: var(--primary-navy); border-color: var(--primary-navy);">Next</a>
-                <a href="?page={{ page_obj.paginator.num_pages }}&tab=database{% if current_db %}&database={{ current_db }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; background-color: var(--primary-navy); border-color: var(--primary-navy);">Last &raquo;</a>
-            {% else %}
-                <span class="btn btn-primary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; background: #cbd5e1; font-size: 0.8rem;">Next</span>
-                <span class="btn btn-primary" style="padding: 0.35rem 0.75rem; opacity: 0.5; cursor: not-allowed; background: #cbd5e1; font-size: 0.8rem;">Last &raquo;</span>
+                <a href="?page={{ page_obj.next_page_number }}&tab=database{% if current_db %}&database={{ current_db|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="pill-tab active">Next</a>
+                <a href="?page={{ page_obj.paginator.num_pages }}&tab=database{% if current_db %}&database={{ current_db|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="pill-tab active">Last &raquo;</a>
             {% endif %}
         </div>
     </div>
     {% endif %}
 </div>
 {% endif %}
+
+<script>
+    function switchCapStorageView(kind, btn) {
+        document.querySelectorAll('.cap-view-tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        document.getElementById('capTierPane')?.classList.toggle('cap-hidden', kind !== 'tiers');
+        document.getElementById('capPoolPane')?.classList.toggle('cap-hidden', kind !== 'pools');
+    }
+</script>
 {% endblock %}
