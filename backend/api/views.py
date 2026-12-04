@@ -5077,10 +5077,16 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         )
     for inc in infra_active_incidents:
         inc_target = inc.node_name or inc.system or 'Infrastructure'
+        inc_ticket = inc.ticket or f"INC-{inc.id}"
         node_attention_items.append({
             'type': 'danger',
+            'action_kind': 'incident',
             'scope': _infer_node_scope(inc_target),
-            'message': f"Open Incident: {inc.ticket or 'INC-'+str(inc.id)} ({inc_target}) &mdash; {inc.severity} priority."
+            'title': f"Open Incident: {inc_ticket} ({inc_target})",
+            'meta': f"{inc.severity} Priority \u00b7 {inc.status}",
+            'detail': inc.root_cause or inc.impact or f"Active incident {inc_ticket} affecting {inc_target}.",
+            'hint': "Open the Incident Register to review live troubleshooting notes and resolution updates.",
+            'message': f"Open Incident: {inc_ticket} ({inc_target}) &mdash; {inc.severity} priority."
         })
 
     # 3. Resolved Outages in selected period (Infrastructure scope)
@@ -5096,10 +5102,16 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         )
     for inc in infra_resolved_incidents:
         inc_target = inc.node_name or inc.system or 'Infrastructure'
+        inc_ticket = inc.ticket or f"INC-{inc.id}"
         node_attention_items.append({
             'type': 'warning',
+            'action_kind': 'incident',
             'scope': _infer_node_scope(inc_target),
-            'message': f"Resolved Outage: <strong>{inc.ticket or 'INC-'+str(inc.id)} ({inc_target})</strong> &mdash; {inc.duration_hrs or 0} hrs downtime on {inc.date.strftime('%d %b %Y')}."
+            'title': f"Resolved Outage: {inc_ticket} ({inc_target})",
+            'meta': f"{inc.duration_hrs or 0}h downtime \u00b7 {inc.date.strftime('%d %b %Y')}",
+            'detail': inc.root_cause or inc.resolution or f"Resolved outage {inc_ticket} recorded {inc.duration_hrs or 0}h downtime.",
+            'hint': "Open the Incident Register for full RCA and SLA downtime impact.",
+            'message': f"Resolved Outage: <strong>{inc_ticket} ({inc_target})</strong> &mdash; {inc.duration_hrs or 0} hrs downtime on {inc.date.strftime('%d %b %Y')}."
         })
     # Build Guest Virtual Machine Fleet status summary
     vm_fleet_info = _get_guest_vm_fleet_summary(selected_node=selected_node, target_month_dt=target_month_dt, start_date=start_date, end_date=end_date)
@@ -5126,10 +5138,16 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     for ceph_s in ceph_summaries:
         if ceph_s['status'] in ('Warning', 'Critical') and _is_fresh_ts(ceph_s.get('updated_at')):
+            c_scope = 'Proxmox HQ' if ceph_s['label'] == 'Ceph HQ' else 'Proxmox DR'
             node_attention_items.append({
                 'type': 'danger' if ceph_s['status'] == 'Critical' else 'warning',
-                'scope': 'Proxmox HQ' if ceph_s['label'] == 'Ceph HQ' else 'Proxmox DR',
-                'message': f"<strong>{ceph_s['label']} ({ceph_s['cluster']}):</strong> {ceph_s['summary_text']}"
+                'action_kind': 'ceph',
+                'scope': c_scope,
+                'title': f"{ceph_s['label']} Cluster Health ({ceph_s['cluster']})",
+                'meta': f"{ceph_s['osds_up']}/{ceph_s['osds_total']} OSDs \u00b7 {ceph_s['mons_up']} Mon(s) \u00b7 SSD {ceph_s['ssd_percent']}% / HDD {ceph_s['hdd_percent']}%",
+                'detail': ceph_s['summary_text'],
+                'hint': f"Run 'ceph health detail' on {ceph_s['cluster']} to inspect degraded or un-scrubbed PGs and rebalance/scrub status.",
+                'message': f"<strong>{ceph_s['label']} ({ceph_s['cluster']}):</strong> {ceph_s['summary_text']}",
             })
     seen_backup_clusters = set()
     for n in filtered_nodes:
@@ -5137,8 +5155,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         if not n['has_data']:
             node_attention_items.append({
                 'type': 'warning',
+                'action_kind': 'node_sla',
                 'scope': n['node_name'],
-                'message': f"<strong>{display_label}:</strong> No Prometheus telemetry synced yet."
+                'title': f"{display_label} \u2014 No Telemetry",
+                'meta': 'Prometheus Target Sync Pending',
+                'detail': f"No Prometheus telemetry samples were found for {display_label} in the selected period.",
+                'hint': "Verify node_exporter / pve_exporter reachability in Prometheus targets and trigger sync_prometheus.",
+                'message': f"<strong>{display_label}:</strong> No Prometheus telemetry synced yet.",
             })
             continue
 
@@ -5148,58 +5171,99 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         if n['node_name'] in ('Proxmox', 'Proxmox HQ', 'Proxmox DR') and int(n.get('slow_queries') or 0) > 0:
             if n['node_name'] not in seen_backup_clusters:
                 seen_backup_clusters.add(n['node_name'])
+                unbacked_cnt = int(n['slow_queries'])
                 node_attention_items.append({
                     'type': 'warning',
+                    'action_kind': 'backup',
                     'scope': n['node_name'],
-                    'message': f"<strong>{n['node_name']} Backups:</strong> {int(n['slow_queries'])} guest VM(s) flagged without Proxmox backup coverage."
+                    'title': f"{n['node_name']} Backup Coverage Alert",
+                    'meta': f"{unbacked_cnt} Guest VM(s) Uncovered",
+                    'detail': f"Proxmox VE Exporter reports {unbacked_cnt} guest VM(s) in {n['node_name']} without active PBS / vzdump backup job coverage.",
+                    'hint': f"Open Proxmox VE > Datacenter > Backup for {n['node_name']} to include excluded/new guests in scheduled backup jobs, or inspect cluster VMs below.",
+                    'message': f"<strong>{n['node_name']} Backups:</strong> {unbacked_cnt} guest VM(s) flagged without Proxmox backup coverage.",
                 })
 
         if n['uptime_percent'] < target_node_sla:
             node_attention_items.append({
                 'type': 'danger',
+                'action_kind': 'node_sla',
                 'scope': n['node_name'],
-                'message': f"<strong>{display_label} Uptime:</strong> Node availability ({n['uptime_percent']}%) is below the {target_node_sla}% SLA target."
+                'title': f"{display_label} \u2014 SLA Breach",
+                'meta': f"Uptime {n['uptime_percent']}% (Target \u2265 {target_node_sla}%)",
+                'detail': f"Recorded availability ({n['uptime_percent']}%) for {display_label} fell below the {target_node_sla}% SLA threshold ({n['unplanned_down_hrs']}h outage, {n['incident_count']} incident(s)).",
+                'hint': "Review incident register entries and host availability logs for this cluster.",
+                'message': f"<strong>{display_label} Uptime:</strong> Node availability ({n['uptime_percent']}%) is below the {target_node_sla}% SLA target.",
             })
 
         if n['cpu_percent'] > 90:
             node_attention_items.append({
                 'type': 'danger',
+                'action_kind': 'node_cpu',
                 'scope': n['node_name'],
-                'message': f"<strong>{display_label} CPU Critical:</strong> CPU utilisation is at {n['cpu_percent']}% (&gt; 90% threshold)."
+                'title': f"{display_label} \u2014 Critical CPU Load",
+                'meta': f"CPU {n['cpu_percent']}% \u00b7 {n['logical_cpus']} vCPUs",
+                'detail': f"Host CPU utilization reached {n['cpu_percent']}% (> 90% critical threshold).",
+                'hint': "Inspect member hosts and top CPU guest VMs inside this cluster.",
+                'message': f"<strong>{display_label} CPU Critical:</strong> CPU utilisation is at {n['cpu_percent']}% (&gt; 90% threshold).",
             })
         elif n['cpu_percent'] > 75:
             node_attention_items.append({
                 'type': 'warning',
+                'action_kind': 'node_cpu',
                 'scope': n['node_name'],
-                'message': f"<strong>{display_label} CPU Warning:</strong> Elevated CPU utilisation at {n['cpu_percent']}%."
+                'title': f"{display_label} \u2014 Elevated CPU Load",
+                'meta': f"CPU {n['cpu_percent']}% \u00b7 {n['logical_cpus']} vCPUs",
+                'detail': f"Host CPU utilization reached {n['cpu_percent']}% (> 75% warning threshold).",
+                'hint': "Inspect member hosts and top CPU guest VMs inside this cluster.",
+                'message': f"<strong>{display_label} CPU Warning:</strong> Elevated CPU utilisation at {n['cpu_percent']}%.",
             })
 
         if n['memory_percent'] > 90:
             node_attention_items.append({
                 'type': 'danger',
+                'action_kind': 'node_ram',
                 'scope': n['node_name'],
-                'message': f"<strong>{display_label} Memory Critical:</strong> RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB)."
+                'title': f"{display_label} \u2014 Critical Memory Usage",
+                'meta': f"RAM {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB)",
+                'detail': f"Cluster RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']} of {n['memory_total_gb']} GB allocated).",
+                'hint': "Review member host RAM balance and top memory-consuming VMs.",
+                'message': f"<strong>{display_label} Memory Critical:</strong> RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB).",
             })
         elif n['memory_percent'] > 80:
             node_attention_items.append({
                 'type': 'warning',
+                'action_kind': 'node_ram',
                 'scope': n['node_name'],
-                'message': f"<strong>{display_label} Memory Warning:</strong> RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB)."
+                'title': f"{display_label} \u2014 High Memory Usage",
+                'meta': f"RAM {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB)",
+                'detail': f"Cluster RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']} of {n['memory_total_gb']} GB allocated).",
+                'hint': "Review member host RAM balance and top memory-consuming VMs.",
+                'message': f"<strong>{display_label} Memory Warning:</strong> RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB).",
             })
 
         for d in n['disks']:
-            disk_lbl = f"{display_label} — {d['type']}"
+            disk_lbl = f"{display_label} \u2014 {d['type']}"
             if d['percent'] > 90:
                 node_attention_items.append({
                     'type': 'danger',
+                    'action_kind': 'node_disk',
                     'scope': n['node_name'],
-                    'message': f"<strong>{disk_lbl}:</strong> Critical disk usage at {d['percent']}% ({d['free_gb']} GB free of {d['size_gb']} GB)."
+                    'title': disk_lbl,
+                    'meta': f"{d['percent']}% Full \u00b7 {d['free_gb']} GB Free",
+                    'detail': f"Storage tier {d['type']} is critically full at {d['percent']}% ({d['free_gb']} GB remaining of {d['size_gb']} GB).",
+                    'hint': "Check Storage Pools and reclaim old snapshots/logs or expand volume.",
+                    'message': f"<strong>{disk_lbl}:</strong> Critical disk usage at {d['percent']}% ({d['free_gb']} GB free of {d['size_gb']} GB).",
                 })
             elif d['percent'] > 80:
                 node_attention_items.append({
                     'type': 'warning',
+                    'action_kind': 'node_disk',
                     'scope': n['node_name'],
-                    'message': f"<strong>{disk_lbl}:</strong> High disk usage at {d['percent']}% ({d['free_gb']} GB free of {d['size_gb']} GB)."
+                    'title': disk_lbl,
+                    'meta': f"{d['percent']}% Used \u00b7 {d['free_gb']} GB Free",
+                    'detail': f"Storage tier {d['type']} is at {d['percent']}% utilization ({d['free_gb']} GB remaining of {d['size_gb']} GB).",
+                    'hint': "Monitor storage growth trend and verify retention policies.",
+                    'message': f"<strong>{disk_lbl}:</strong> High disk usage at {d['percent']}% ({d['free_gb']} GB free of {d['size_gb']} GB).",
                 })
 
     for vm in guest_vms_summary:
@@ -5212,22 +5276,39 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             lvl = 'Critical' if vm.get('memory_percent', 0) >= 90 else 'High'
             node_attention_items.append({
                 'type': 'danger' if vm_st == 'Critical' else 'warning',
+                'action_kind': 'vm',
                 'vm_name': vm.get('display_name'),
-                'message': f"<strong>VM {vm_lbl} ({vm_scope}):</strong> {lvl} RAM usage at {vm['memory_percent']}% ({vm['memory_used_gb']}/{vm['memory_total_gb']} GB)."
+                'scope': vm.get('cluster'),
+                'title': f"VM {vm_lbl} ({vm_scope}) \u2014 {lvl} RAM",
+                'meta': f"RAM {vm['memory_percent']}% ({vm['memory_used_gb']}/{vm['memory_total_gb']} GB) \u00b7 Host {vm.get('host_node')}",
+                'detail': f"Guest VM {vm.get('display_name')} on {vm.get('host_node')} is using {vm['memory_percent']}% RAM ({vm['memory_used_gb']}/{vm['memory_total_gb']} GB).",
+                'hint': "Inspect process memory usage/pagecache inside the VM or review RAM allocation.",
+                'message': f"<strong>VM {vm_lbl} ({vm_scope}):</strong> {lvl} RAM usage at {vm['memory_percent']}% ({vm['memory_used_gb']}/{vm['memory_total_gb']} GB).",
             })
         elif vm.get('cpu_percent', 0) >= 75:
             lvl = 'Critical' if vm.get('cpu_percent', 0) >= 90 else 'High'
             node_attention_items.append({
                 'type': 'danger' if vm_st == 'Critical' else 'warning',
+                'action_kind': 'vm',
                 'vm_name': vm.get('display_name'),
-                'message': f"<strong>VM {vm_lbl} ({vm_scope}):</strong> {lvl} CPU usage at {vm['cpu_percent']}%."
+                'scope': vm.get('cluster'),
+                'title': f"VM {vm_lbl} ({vm_scope}) \u2014 {lvl} CPU",
+                'meta': f"CPU {vm['cpu_percent']}% \u00b7 {vm.get('logical_cpus', 0)} cores \u00b7 Host {vm.get('host_node')}",
+                'detail': f"Guest VM {vm.get('display_name')} on {vm.get('host_node')} is running at {vm['cpu_percent']}% CPU utilization.",
+                'hint': "Inspect active processes or vCPU sizing on the guest VM.",
+                'message': f"<strong>VM {vm_lbl} ({vm_scope}):</strong> {lvl} CPU usage at {vm['cpu_percent']}%.",
             })
 
     if stale_timestamps:
         latest_stale_str = timezone.localtime(max(stale_timestamps)).strftime('%d %b %Y %H:%M')
         node_attention_items.append({
             'type': 'warning',
-            'message': f"<strong>Telemetry Stale (&gt;24h):</strong> Suppressed outdated alerts from {latest_stale_str} EAT. Schedule or run <code>sync_prometheus</code> for live status."
+            'action_kind': 'stale',
+            'title': 'Prometheus Telemetry Stale (>24h)',
+            'meta': f"Last seen {latest_stale_str} EAT",
+            'detail': f"Outdated threshold alerts from {latest_stale_str} EAT were suppressed because live Prometheus telemetry has not refreshed within 24 hours.",
+            'hint': "Run 'python manage.py sync_prometheus' on a 5-minute schedule (or via Server Health Sync) for continuous telemetry.",
+            'message': f"<strong>Telemetry Stale (&gt;24h):</strong> Suppressed outdated alerts from {latest_stale_str} EAT. Schedule or run <code>sync_prometheus</code> for live status.",
         })
 
     eff_period_display = period_display or target_month_dt.strftime('%B %Y')
@@ -5244,29 +5325,75 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             f"Total provisioned storage stands at {kpi_total_storage_gb} GB ({kpi_used_storage_gb} GB used, {kpi_storage_used_pct}%)."
         )
 
-    sync_candidates = []
-    for n in filtered_nodes:
-        if n.get('updated_at'):
-            sync_candidates.append(n['updated_at'])
-    for cs in ceph_summaries:
-        if cs.get('updated_at'):
-            sync_candidates.append(cs['updated_at'])
-    for vm in guest_vms_summary:
-        if vm.get('last_updated'):
-            sync_candidates.append(vm['last_updated'])
-    norm_sync = []
-    for ts in sync_candidates:
+    def _norm_ts(ts):
+        if not ts:
+            return None
         if timezone.is_naive(ts):
-            ts = timezone.make_aware(ts, timezone.get_current_timezone())
-        norm_sync.append(ts)
-    latest_sync_ts = max(norm_sync) if norm_sync else None
-    infra_is_stale = bool(is_live_window and latest_sync_ts and (now_utc - latest_sync_ts).total_seconds() > 24 * 3600)
-    if latest_sync_ts:
-        local_sync = timezone.localtime(latest_sync_ts)
+            return timezone.make_aware(ts, timezone.get_current_timezone())
+        return ts
+
+    def _fmt_sync_badge(prefix, ts):
+        if not ts:
+            return ""
+        local_sync = timezone.localtime(ts)
         local_today = timezone.localtime(now_utc).date()
-        infra_last_synced_str = f"Synced Today {local_sync.strftime('%H:%M')}" if local_sync.date() == local_today else f"Synced {local_sync.strftime('%d %b %H:%M')}"
-    else:
-        infra_last_synced_str = ""
+        when = f"Today {local_sync.strftime('%H:%M')}" if local_sync.date() == local_today else local_sync.strftime('%d %b %H:%M')
+        return f"{prefix} {when}" if prefix else f"Synced {when}"
+
+    prom_candidates = [
+        _norm_ts(n.get('updated_at')) for n in filtered_nodes if n.get('updated_at')
+    ] + [
+        _norm_ts(cs.get('updated_at')) for cs in ceph_summaries if cs.get('updated_at')
+    ]
+    prom_candidates = [t for t in prom_candidates if t]
+    if not prom_candidates:
+        try:
+            fallback_prom_ts = ServerHealth.objects.filter(
+                entered_by='Prometheus', updated_at__isnull=False
+            ).order_by('-updated_at').values_list('updated_at', flat=True).first()
+            if fallback_prom_ts:
+                prom_candidates.append(_norm_ts(fallback_prom_ts))
+        except Exception:
+            pass
+    latest_prom_ts = max(prom_candidates) if prom_candidates else None
+    prom_is_stale = bool(is_live_window and latest_prom_ts and (now_utc - latest_prom_ts).total_seconds() > 900)
+    prom_last_synced_str = _fmt_sync_badge("Prom", latest_prom_ts)
+
+    agent_ts_raw = None
+    try:
+        agent_ts_raw = ServerHealth.objects.exclude(
+            entered_by='Prometheus'
+        ).filter(updated_at__isnull=False).order_by('-updated_at').values_list('updated_at', flat=True).first()
+    except Exception:
+        agent_ts_raw = None
+    latest_agent_ts = _norm_ts(agent_ts_raw)
+    agent_last_synced_str = _fmt_sync_badge("Agents", latest_agent_ts)
+    agent_is_stale = bool(is_live_window and latest_agent_ts and (now_utc - latest_agent_ts).total_seconds() > 900)
+
+    infra_last_synced_str = prom_last_synced_str or agent_last_synced_str
+    infra_is_stale = prom_is_stale if latest_prom_ts else agent_is_stale
+
+    tooltip_parts = []
+    if latest_prom_ts:
+        tooltip_parts.append(f"Prometheus (hosts/Ceph/PVE): {timezone.localtime(latest_prom_ts).strftime('%d %b %Y %H:%M')} EAT")
+    if latest_agent_ts:
+        tooltip_parts.append(f"Script Agents (DB/VMs): {timezone.localtime(latest_agent_ts).strftime('%d %b %Y %H:%M')} EAT")
+    telemetry_sync_tooltip = " | ".join(tooltip_parts) if tooltip_parts else "No telemetry sync recorded yet"
+
+    node_attention_json = json.dumps([
+        {
+            'type': a.get('type', 'warning'),
+            'action_kind': a.get('action_kind', 'info'),
+            'scope': a.get('scope') or '',
+            'vm_name': a.get('vm_name') or '',
+            'url_name': a.get('url_name') or '',
+            'title': a.get('title') or 'Infrastructure Alert',
+            'meta': a.get('meta') or '',
+            'detail': a.get('detail') or a.get('message', ''),
+            'hint': a.get('hint') or '',
+        }
+        for a in node_attention_items
+    ])
 
     node_trend_series_json = json.dumps({
         'labels': [m['name'].upper() for m in node_trend_months],
@@ -5378,6 +5505,12 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         'infra_storage_pools': infra_storage_pools,
         'infra_last_synced_str': infra_last_synced_str,
         'infra_is_stale': infra_is_stale,
+        'prom_last_synced_str': prom_last_synced_str,
+        'prom_is_stale': prom_is_stale,
+        'agent_last_synced_str': agent_last_synced_str,
+        'agent_is_stale': agent_is_stale,
+        'telemetry_sync_tooltip': telemetry_sync_tooltip,
+        'node_attention_json': node_attention_json,
         'guest_vm_kpis': guest_vm_kpis,
         'vm_fleet_sparkline': vm_fleet_sparkline,
         'node_trend_series_json': node_trend_series_json,

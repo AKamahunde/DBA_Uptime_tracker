@@ -336,6 +336,11 @@
     </h2>
 
     <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <button type="button" id="autoRefreshToggleBtn" onclick="toggleDashboardAutoRefresh()" class="status-pill pill-green" style="border: 1px solid #cbd5e1; cursor: pointer; padding: 0.36rem 0.72rem; font-size: 0.72rem;" title="Auto-refresh dashboard every 5 minutes (click to pause/resume)">
+            <span class="dot dot-green" id="autoRefreshDot"></span>
+            <span id="autoRefreshLabel">Auto 5m</span>
+        </button>
+
         {% if can_view_db_dashboard %}
         <div id="dbControlsWrap" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
             <form id="dbFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, false); return false;" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0;">
@@ -390,11 +395,21 @@
 
         {% if can_view_infra_dashboard %}
         <div id="node-infrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
-            {% if infra_last_synced_str %}
-            <span class="status-pill {% if infra_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.25rem 0.65rem;" title="Latest Infrastructure Prometheus telemetry sync">
-                <span class="dot {% if infra_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
-                {{ infra_last_synced_str }}
-            </span>
+            {% if prom_last_synced_str or agent_last_synced_str %}
+            <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;" title="{{ telemetry_sync_tooltip }}">
+                {% if prom_last_synced_str %}
+                <span class="status-pill {% if prom_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.71rem; padding: 0.25rem 0.62rem;">
+                    <span class="dot {% if prom_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
+                    {{ prom_last_synced_str }}
+                </span>
+                {% endif %}
+                {% if agent_last_synced_str %}
+                <span class="status-pill {% if agent_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.71rem; padding: 0.25rem 0.62rem;">
+                    <span class="dot {% if agent_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
+                    {{ agent_last_synced_str }}
+                </span>
+                {% endif %}
+            </div>
             {% endif %}
             <form id="nodeFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, true); return false;" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0;">
                 <input type="hidden" name="database_select" value="{{ selected_db }}">
@@ -1075,12 +1090,8 @@
                     {% for item in node_attention_items %}
                         {% if item.url_name %}
                             <a href="{% url 'incident_staging_list' %}" class="alert-row {% if item.type == 'danger' %}danger{% endif %}" style="text-decoration: none; color: inherit; cursor: pointer;" title="Open Staging Area">{{ item.message|safe }}</a>
-                        {% elif item.vm_name %}
-                            <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}" onclick="inspectGuestVm('{{ item.vm_name|escapejs }}');" style="cursor: pointer;" title="Inspect {{ item.vm_name }} in Guest VMs table">{{ item.message|safe }}</div>
-                        {% elif item.scope %}
-                            <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}" onclick="goNodeScope('{{ item.scope|escapejs }}');" style="cursor: pointer;" title="Scope dashboard to {{ item.scope }}">{{ item.message|safe }}</div>
                         {% else %}
-                            <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}">{{ item.message|safe }}</div>
+                            <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}" onclick="openInfraAlertModal({{ forloop.counter0 }});" style="cursor: pointer;" title="Click for alert details &amp; quick actions">{{ item.message|safe }}</div>
                         {% endif %}
                     {% empty %}
                         <div class="status-pill pill-green" style="justify-content: flex-start; padding: 0.5rem 0.75rem;">&#10003; All hypervisors &amp; Ceph clusters healthy</div>
@@ -1520,11 +1531,42 @@
         </form>
     </div>
 </div>
+
+<!-- Infrastructure Alert Detail Modal -->
+<div id="infraAlertModal" style="display: none; position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.58); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 10000; align-items: center; justify-content: center; padding: 1.5rem;">
+    <div style="background-color: #ffffff; border-radius: 24px; box-shadow: 0 25px 50px -12px rgba(0, 32, 91, 0.25); max-width: 560px; width: 100%; overflow: hidden; display: flex; flex-direction: column; animation: modalSlideUp 0.2s ease-out;">
+        <div id="infraAlertModalHead" style="background: linear-gradient(135deg, #00205B 0%, #0d3882 100%); padding: 1.2rem 1.45rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem;">
+                    <span id="infraAlertModalBadge" class="status-pill pill-amber" style="font-size: 0.68rem;">WARNING</span>
+                    <span id="infraAlertModalMeta" style="font-size: 0.74rem; color: rgba(255,255,255,0.82); font-weight: 600;"></span>
+                </div>
+                <h3 id="infraAlertModalTitle" style="margin: 0; color: #ffffff; font-size: 1.05rem; font-weight: 700;">Infrastructure Alert</h3>
+            </div>
+            <button type="button" onclick="closeInfraAlertModal()" aria-label="Close" style="background: rgba(255, 255, 255, 0.16); border: none; color: #ffffff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; flex-shrink: 0;">&times;</button>
+        </div>
+        <div style="padding: 1.3rem 1.45rem; display: flex; flex-direction: column; gap: 0.95rem;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.9rem 1rem;">
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 0.35rem;">Alert Details</div>
+                <div id="infraAlertModalDetail" style="font-size: 0.84rem; color: #0f172a; line-height: 1.55; word-break: break-word;"></div>
+            </div>
+            <div id="infraAlertModalHintBox" style="background: rgba(0, 32, 91, 0.04); border-left: 3px solid #00205B; border-radius: 10px; padding: 0.75rem 0.95rem; font-size: 0.78rem; color: #334155; line-height: 1.45;">
+                <strong style="color: #00205B;">Recommended Check:</strong> <span id="infraAlertModalHint"></span>
+            </div>
+            <div id="infraAlertModalActions" style="display: flex; align-items: center; justify-content: flex-end; border-top: 1px solid #f1f5f9; padding-top: 0.95rem; gap: 0.55rem; flex-wrap: wrap;"></div>
+        </div>
+    </div>
+</div>
 {% endif %}
 
 <script>
     const DB_SERIES = {{ db_trend_series_json|default:"{}"|safe }};
     const NODE_SERIES = {{ node_trend_series_json|default:"{}"|safe }};
+    const NODE_ALERTS = {{ node_attention_json|default:"[]"|safe }};
+    const CURRENT_NODE_SCOPE = "{{ selected_node|default:'All Nodes'|escapejs }}";
+    const BACKUP_LIST_URL = "{% url 'backup_list' %}";
+    const INCIDENT_LIST_URL = "{% url 'incident_list' %}";
+    const SERVER_HEALTH_SYNC_URL = "{% url 'server_health_list' %}?tab=nodes";
 
     function drawTrendLineSvg(svgEl, labels, values, cfg) {
         if (!svgEl || !labels || !labels.length) return;
@@ -1612,7 +1654,16 @@
         svgEl.innerHTML = html;
     }
 
+    const activeUiTabs = {
+        dbChart: 'avail',
+        nodeChart: 'uptime',
+        infraCap: 'host',
+        topVm: 'ram',
+        infraTbl: 'nodes'
+    };
+
     function renderDbChart(mode, btn) {
+        activeUiTabs.dbChart = mode || 'avail';
         if (btn) {
             document.querySelectorAll('.db-bar-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
@@ -1632,6 +1683,7 @@
     }
 
     function renderNodeChart(mode, btn) {
+        activeUiTabs.nodeChart = mode || 'uptime';
         if (btn) {
             document.querySelectorAll('.node-bar-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
@@ -1708,6 +1760,7 @@
     });
 
     function switchInfraCapTab(kind, btn) {
+        activeUiTabs.infraCap = kind || 'host';
         document.querySelectorAll('.infra-cap-tab').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         document.getElementById('infraCapHost')?.classList.toggle('ws-hidden', kind !== 'host');
@@ -1715,6 +1768,7 @@
     }
 
     function switchVmConsumerMetric(kind, btn) {
+        activeUiTabs.topVm = kind || 'ram';
         document.querySelectorAll('.top-vm-tab').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         document.getElementById('topVmPaneRam')?.classList.toggle('ws-hidden', kind !== 'ram');
@@ -1730,6 +1784,7 @@
     }
 
     function switchInfraTable(kind, btn) {
+        activeUiTabs.infraTbl = kind || 'nodes';
         document.querySelectorAll('.infra-tbl-tab').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         document.getElementById('infraTblVms')?.classList.toggle('ws-hidden', kind !== 'vms');
@@ -1825,11 +1880,132 @@
         const modal = document.getElementById('exportNodeReportModal');
         if (modal) { modal.style.display = 'none'; document.body.style.overflow = ''; }
     }
+    function closeInfraAlertModal() {
+        const modal = document.getElementById('infraAlertModal');
+        if (modal) { modal.style.display = 'none'; document.body.style.overflow = ''; }
+    }
+    function _makeAlertBtn(label, variant, onClickFn) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = variant === 'primary' ? 'btn btn-primary' : 'btn';
+        b.style.fontSize = '0.8rem';
+        if (variant !== 'primary') {
+            b.style.background = '#f1f5f9';
+            b.style.color = '#334155';
+        }
+        b.textContent = label;
+        b.onclick = onClickFn;
+        return b;
+    }
+    function _makeAlertLink(label, href, variant) {
+        const a = document.createElement('a');
+        a.href = href;
+        a.className = variant === 'primary' ? 'btn btn-primary' : 'btn';
+        a.style.fontSize = '0.8rem';
+        a.style.textDecoration = 'none';
+        if (variant !== 'primary') {
+            a.style.background = '#f1f5f9';
+            a.style.color = '#00205B';
+        }
+        a.textContent = label;
+        return a;
+    }
+    function openInfraAlertModal(idx) {
+        const item = (NODE_ALERTS && NODE_ALERTS[idx]) ? NODE_ALERTS[idx] : null;
+        const modal = document.getElementById('infraAlertModal');
+        if (!item || !modal) return;
+
+        const isDanger = item.type === 'danger';
+        const head = document.getElementById('infraAlertModalHead');
+        const badge = document.getElementById('infraAlertModalBadge');
+        const meta = document.getElementById('infraAlertModalMeta');
+        const title = document.getElementById('infraAlertModalTitle');
+        const detail = document.getElementById('infraAlertModalDetail');
+        const hint = document.getElementById('infraAlertModalHint');
+        const hintBox = document.getElementById('infraAlertModalHintBox');
+        const actions = document.getElementById('infraAlertModalActions');
+
+        if (head) head.style.background = isDanger
+            ? 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)'
+            : 'linear-gradient(135deg, #00205B 0%, #0d3882 100%)';
+        if (badge) {
+            badge.className = `status-pill ${isDanger ? 'pill-red' : 'pill-amber'}`;
+            badge.textContent = isDanger ? 'CRITICAL' : 'WARNING';
+        }
+        if (meta) meta.textContent = item.meta || '';
+        if (title) title.textContent = item.title || 'Infrastructure Alert';
+        if (detail) detail.textContent = item.detail || '';
+        if (hint && hintBox) {
+            hintBox.style.display = item.hint ? 'block' : 'none';
+            hint.textContent = item.hint || '';
+        }
+
+        if (actions) {
+            actions.innerHTML = '';
+            const kind = item.action_kind || '';
+            const scope = item.scope || '';
+
+            if (kind === 'ceph' || kind === 'node_disk') {
+                actions.appendChild(_makeAlertBtn('View Storage Pools', 'primary', () => {
+                    closeInfraAlertModal();
+                    if (scope && CURRENT_NODE_SCOPE !== scope && CURRENT_NODE_SCOPE === 'All Nodes') {
+                        try { sessionStorage.setItem('dims_autorefresh_state', JSON.stringify({ infraCap: 'ceph', scrollTarget: '#infraCapCeph' })); } catch (e) {}
+                        goNodeScope(scope);
+                        return;
+                    }
+                    const poolBtn = document.querySelectorAll('.infra-cap-tab')[1];
+                    switchInfraCapTab('ceph', poolBtn);
+                    document.getElementById('infraCapCeph')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }));
+            } else if (kind === 'backup') {
+                actions.appendChild(_makeAlertLink('Open Backup Register', BACKUP_LIST_URL, 'secondary'));
+                actions.appendChild(_makeAlertBtn(scope ? `Inspect ${scope} VMs` : 'Inspect Guest VMs', 'primary', () => {
+                    closeInfraAlertModal();
+                    inspectGuestVm(scope || '');
+                }));
+            } else if (kind === 'vm' && item.vm_name) {
+                actions.appendChild(_makeAlertBtn(`Inspect ${item.vm_name}`, 'primary', () => {
+                    closeInfraAlertModal();
+                    inspectGuestVm(item.vm_name);
+                }));
+            } else if (kind === 'node_ram') {
+                actions.appendChild(_makeAlertBtn('Inspect Host RAM', 'primary', () => {
+                    closeInfraAlertModal();
+                    const hostBtn = document.querySelectorAll('.infra-cap-tab')[0];
+                    switchInfraCapTab('host', hostBtn);
+                    document.getElementById('infraCapHost')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }));
+            } else if (kind === 'node_cpu') {
+                actions.appendChild(_makeAlertBtn('Top CPU VMs', 'primary', () => {
+                    closeInfraAlertModal();
+                    const cpuBtn = document.querySelectorAll('.top-vm-tab')[1];
+                    switchVmConsumerMetric('cpu', cpuBtn);
+                    document.getElementById('topVmPaneCpu')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }));
+            } else if (kind === 'incident') {
+                actions.appendChild(_makeAlertLink('Open Incident Register', INCIDENT_LIST_URL, 'primary'));
+            } else if (kind === 'stale') {
+                actions.appendChild(_makeAlertLink('Open Server Health Sync', SERVER_HEALTH_SYNC_URL, 'primary'));
+            }
+
+            if (scope && scope !== CURRENT_NODE_SCOPE) {
+                actions.appendChild(_makeAlertBtn(`Scope to ${scope}`, 'secondary', () => {
+                    closeInfraAlertModal();
+                    goNodeScope(scope);
+                }));
+            }
+            actions.appendChild(_makeAlertBtn('Close', 'secondary', closeInfraAlertModal));
+        }
+
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
     document.addEventListener('keydown', function(event) {
-        if (event.key === 'Escape') { closeExportModal(); closeNodeExportModal(); }
+        if (event.key === 'Escape') { closeExportModal(); closeNodeExportModal(); closeInfraAlertModal(); }
     });
     document.getElementById('exportReportModal')?.addEventListener('click', function(e) { if (e.target === this) closeExportModal(); });
     document.getElementById('exportNodeReportModal')?.addEventListener('click', function(e) { if (e.target === this) closeNodeExportModal(); });
+    document.getElementById('infraAlertModal')?.addEventListener('click', function(e) { if (e.target === this) closeInfraAlertModal(); });
 
     function buildFilterUrl(form, isNodeSection) {
         const url = new URL(window.location.href);
@@ -1915,9 +2091,121 @@
         window.location.href = buildFilterUrl(inputEl.form, false);
     }
 
+    const AUTO_REFRESH_MS = 5 * 60 * 1000;
+    let autoRefreshTimerId = null;
+
+    function isAutoRefreshEnabled() {
+        try { return localStorage.getItem('dims_auto_refresh') !== 'off'; } catch (e) { return true; }
+    }
+
+    function syncAutoRefreshBadge() {
+        const enabled = isAutoRefreshEnabled();
+        const btn = document.getElementById('autoRefreshToggleBtn');
+        const dot = document.getElementById('autoRefreshDot');
+        const lbl = document.getElementById('autoRefreshLabel');
+        if (!btn || !dot || !lbl) return;
+        btn.className = `status-pill ${enabled ? 'pill-green' : 'pill-slate'}`;
+        dot.className = `dot ${enabled ? 'dot-green' : 'dot-slate'}`;
+        lbl.textContent = enabled ? 'Auto 5m' : 'Paused';
+    }
+
+    function scheduleAutoRefresh() {
+        if (autoRefreshTimerId) {
+            clearInterval(autoRefreshTimerId);
+            autoRefreshTimerId = null;
+        }
+        if (isAutoRefreshEnabled()) {
+            autoRefreshTimerId = setInterval(triggerSmartAutoRefresh, AUTO_REFRESH_MS);
+        }
+        syncAutoRefreshBadge();
+    }
+
+    function toggleDashboardAutoRefresh() {
+        try {
+            const next = isAutoRefreshEnabled() ? 'off' : 'on';
+            localStorage.setItem('dims_auto_refresh', next);
+        } catch (e) {}
+        scheduleAutoRefresh();
+    }
+
+    function triggerSmartAutoRefresh() {
+        if (!isAutoRefreshEnabled() || document.hidden) return;
+        const modalsOpen = ['exportReportModal', 'exportNodeReportModal', 'infraAlertModal'].some(id => {
+            const el = document.getElementById(id);
+            return el && el.style.display === 'flex';
+        });
+        const popoverOpen = !!document.querySelector('.period-popover-wrap.open');
+        const vmInp = document.getElementById('infraVmSearch');
+        const typingSearch = vmInp && (document.activeElement === vmInp || (vmInp.value || '').trim().length > 0);
+        if (modalsOpen || popoverOpen || typingSearch) return;
+
+        try {
+            sessionStorage.setItem('dims_autorefresh_state', JSON.stringify({
+                dbChart: activeUiTabs.dbChart,
+                nodeChart: activeUiTabs.nodeChart,
+                infraCap: activeUiTabs.infraCap,
+                topVm: activeUiTabs.topVm,
+                infraTbl: activeUiTabs.infraTbl,
+                vmStatusFilter: infraVmStatusFilter,
+                scrollY: window.scrollY || 0
+            }));
+        } catch (e) {}
+        window.location.reload();
+    }
+
+    function restoreUiStateAfterRefresh() {
+        let saved = null;
+        try {
+            const raw = sessionStorage.getItem('dims_autorefresh_state');
+            if (raw) {
+                sessionStorage.removeItem('dims_autorefresh_state');
+                saved = JSON.parse(raw);
+            }
+        } catch (e) { saved = null; }
+        if (!saved) return;
+
+        if (saved.dbChart && saved.dbChart !== 'avail') {
+            const idx = { avail: 0, backups: 1, downtime: 2 }[saved.dbChart];
+            const btn = idx !== undefined ? document.querySelectorAll('.db-bar-btn')[idx] : null;
+            renderDbChart(saved.dbChart, btn);
+        }
+        if (saved.nodeChart && saved.nodeChart !== 'uptime') {
+            const idx = { uptime: 0, ram: 1, cpu: 2 }[saved.nodeChart];
+            const btn = idx !== undefined ? document.querySelectorAll('.node-bar-btn')[idx] : null;
+            renderNodeChart(saved.nodeChart, btn);
+        }
+        if (saved.infraCap === 'ceph') {
+            const btn = document.querySelectorAll('.infra-cap-tab')[1];
+            if (btn) switchInfraCapTab('ceph', btn);
+        }
+        if (saved.topVm && saved.topVm !== 'ram') {
+            const idx = { ram: 0, cpu: 1, disk: 2 }[saved.topVm];
+            const btn = idx !== undefined ? document.querySelectorAll('.top-vm-tab')[idx] : null;
+            if (btn) switchVmConsumerMetric(saved.topVm, btn);
+        }
+        if (saved.infraTbl === 'vms') {
+            switchInfraTable('vms', document.getElementById('infraTblTabVms'));
+        }
+        if (saved.vmStatusFilter && saved.vmStatusFilter !== 'all') {
+            const idx = { all: 0, attention: 1, off: 2 }[saved.vmStatusFilter];
+            const btn = idx !== undefined ? document.querySelectorAll('.vm-status-chip')[idx] : null;
+            if (btn) setVmStatusFilter(saved.vmStatusFilter, btn);
+        }
+        if (saved.vmQuery) {
+            inspectGuestVm(saved.vmQuery);
+        }
+        if (saved.scrollTarget) {
+            setTimeout(() => document.querySelector(saved.scrollTarget)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        } else if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
+            setTimeout(() => window.scrollTo(0, saved.scrollY), 40);
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         renderDbChart('avail');
         renderNodeChart('uptime');
+        restoreUiStateAfterRefresh();
+        scheduleAutoRefresh();
     });
 </script>
 {% endblock %}
