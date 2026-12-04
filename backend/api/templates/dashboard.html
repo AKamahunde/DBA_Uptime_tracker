@@ -344,7 +344,7 @@
         {% if can_view_db_dashboard %}
         <div id="dbControlsWrap" class="{% if active_dashboard_tab != 'databases' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
             {% if db_last_synced_str %}
-            <span class="status-pill {% if db_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.71rem; padding: 0.25rem 0.62rem;" title="Latest Database telemetry agent sync">
+            <span class="status-pill {% if db_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.34rem 0.7rem; {% if db_is_stale %}border: 1px solid rgba(242, 169, 0, 0.38);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}" title="Latest Database telemetry agent sync">
                 <span class="dot {% if db_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
                 {{ db_last_synced_str }}
             </span>
@@ -404,13 +404,13 @@
             {% if prom_last_synced_str or agent_last_synced_str %}
             <div style="display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;" title="{{ telemetry_sync_tooltip }}">
                 {% if prom_last_synced_str %}
-                <span class="status-pill {% if prom_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.71rem; padding: 0.25rem 0.62rem;">
+                <span class="status-pill {% if prom_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.34rem 0.7rem; {% if prom_is_stale %}border: 1px solid rgba(242, 169, 0, 0.38);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}">
                     <span class="dot {% if prom_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
                     {{ prom_last_synced_str }}
                 </span>
                 {% endif %}
                 {% if agent_last_synced_str %}
-                <span class="status-pill {% if agent_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.71rem; padding: 0.25rem 0.62rem;">
+                <span class="status-pill {% if agent_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.34rem 0.7rem; {% if agent_is_stale %}border: 1px solid rgba(242, 169, 0, 0.38);{% else %}background: #ffffff; border: 1px solid #e2e8f0; color: #334155; box-shadow: 0 1px 4px rgba(0, 32, 91, 0.03);{% endif %}">
                     <span class="dot {% if agent_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
                     {{ agent_last_synced_str }}
                 </span>
