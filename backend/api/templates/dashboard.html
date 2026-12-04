@@ -390,6 +390,12 @@
 
         {% if can_view_infra_dashboard %}
         <div id="node-infrastructure" class="{% if active_dashboard_tab != 'infrastructure' %}ws-hidden{% endif %}" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+            {% if infra_last_synced_str %}
+            <span class="status-pill {% if infra_is_stale %}pill-amber{% else %}pill-slate{% endif %}" style="font-size: 0.72rem; padding: 0.25rem 0.65rem;" title="Latest Infrastructure Prometheus telemetry sync">
+                <span class="dot {% if infra_is_stale %}dot-amber{% else %}dot-green{% endif %}"></span>
+                {{ infra_last_synced_str }}
+            </span>
+            {% endif %}
             <form id="nodeFilterForm" method="GET" action="." onsubmit="window.location.href = buildFilterUrl(this, true); return false;" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 0;">
                 <input type="hidden" name="database_select" value="{{ selected_db }}">
                 <select name="node_select" onchange="submitNodeScopeFilter(this)" class="filter-pill-select" aria-label="Filter Nodes">
@@ -1006,7 +1012,7 @@
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.65rem; flex-wrap: wrap;">
                 <div>
                     <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor Uptime &amp; Load Trend</h3>
-                    <div id="nodeBarSub" style="font-size: 0.74rem; color: #64748b;">6-Month hypervisor availability (%)</div>
+                    <div id="nodeBarSub" style="font-size: 0.74rem; color: #64748b;">{{ node_trend_months|length }}-Month hypervisor availability (%)</div>
                 </div>
                 <div class="pill-group">
                     <button type="button" onclick="renderNodeChart('uptime', this)" class="pill-tab node-bar-btn active">Uptime %</button>
@@ -1020,8 +1026,8 @@
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 0.65rem; font-size: 0.72rem; color: #64748b;">
-                <span>6-Month Avg: <strong style="color: #00205B;">{{ node_trend_recent_avg }}%</strong></span>
-                <span style="font-weight: 600; color: #3f6e00;">Target SLA: &ge; {{ target_node_sla }}%</span>
+                <span id="nodeTrendAvgWrap">{{ node_trend_months|length }}-Month Avg: <strong style="color: #00205B;">{{ node_trend_recent_avg }}%</strong></span>
+                <span id="nodeTrendSlaWrap" style="font-weight: 600; color: #3f6e00;">Target SLA: &ge; {{ target_node_sla }}%</span>
             </div>
         </div>
 
@@ -1067,7 +1073,15 @@
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 150px; overflow-y: auto;">
                     {% for item in node_attention_items %}
-                        <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}">{{ item.message|safe }}</div>
+                        {% if item.url_name %}
+                            <a href="{% url 'incident_staging_list' %}" class="alert-row {% if item.type == 'danger' %}danger{% endif %}" style="text-decoration: none; color: inherit; cursor: pointer;" title="Open Staging Area">{{ item.message|safe }}</a>
+                        {% elif item.vm_name %}
+                            <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}" onclick="inspectGuestVm('{{ item.vm_name|escapejs }}');" style="cursor: pointer;" title="Inspect {{ item.vm_name }} in Guest VMs table">{{ item.message|safe }}</div>
+                        {% elif item.scope %}
+                            <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}" onclick="goNodeScope('{{ item.scope|escapejs }}');" style="cursor: pointer;" title="Scope dashboard to {{ item.scope }}">{{ item.message|safe }}</div>
+                        {% else %}
+                            <div class="alert-row {% if item.type == 'danger' %}danger{% endif %}">{{ item.message|safe }}</div>
+                        {% endif %}
                     {% empty %}
                         <div class="status-pill pill-green" style="justify-content: flex-start; padding: 0.5rem 0.75rem;">&#10003; All hypervisors &amp; Ceph clusters healthy</div>
                     {% endfor %}
@@ -1076,14 +1090,14 @@
         </div>
     </div>
 
-    <!-- INFRA BENTO ROW 2: Hypervisor & Ceph DR Pools + Top Guest VMs -->
+    <!-- INFRA BENTO ROW 2: Hypervisor & Storage Pools + Top Guest VMs -->
     <div class="bento-row-3">
-        <!-- Left (6/12): Hypervisor & Ceph DR Capacity Threshold Bars -->
+        <!-- Left (6/12): Hypervisor RAM & Shared / Ceph Storage Pools -->
         <div class="bento-card bento-col-6" style="justify-content: flex-start;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
                 <div>
-                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor &amp; Ceph Storage</h3>
-                    <div style="font-size: 0.74rem; color: #64748b;">Host memory &amp; Ceph cluster pool utilization (80% threshold marker)</div>
+                    <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Hypervisor &amp; Storage Pools</h3>
+                    <div style="font-size: 0.74rem; color: #64748b;">{% if is_cluster_drilldown %}{{ selected_node }} member hosts &amp;{% else %}Cluster RAM &amp;{% endif %} storage pool utilization (80% threshold)</div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
                 {% for cs in ceph_summaries %}
@@ -1091,21 +1105,21 @@
                         {{ cs.label }} {{ cs.osds_up }}/{{ cs.osds_total }} OSDs
                     </span>
                 {% endfor %}
-                {% if ceph_summaries %}
+                {% if infra_storage_pools %}
                     <div class="pill-group">
                         <button type="button" onclick="switchInfraCapTab('host', this)" class="pill-tab infra-cap-tab active">Host RAM</button>
-                        <button type="button" onclick="switchInfraCapTab('ceph', this)" class="pill-tab infra-cap-tab">Ceph Pools</button>
+                        <button type="button" onclick="switchInfraCapTab('ceph', this)" class="pill-tab infra-cap-tab">Storage Pools</button>
                     </div>
                 {% endif %}
                 </div>
             </div>
 
             <div id="infraCapHost" style="display: flex; flex-direction: column; gap: 0.75rem;">
-                {% for n in filtered_nodes %}
+                {% for n in infra_host_nodes %}
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
                             <span style="font-weight: 700; color: #1e293b;">
-                                {% if n.node_name == 'OLKVM' %}OLKVM Cluster{% else %}{{ n.display_name }}{% endif %}
+                                {% if n.node_name == 'OLKVM' and not is_cluster_drilldown %}OLKVM Cluster{% else %}{{ n.display_name }}{% endif %}
                                 <span style="font-weight: 500; color: #64748b;">&bull; RAM {{ n.memory_used_gb }} / {{ n.memory_total_gb }} GB</span>
                             </span>
                             <strong class="tabular-nums" style="color: {% if n.memory_percent >= 90 %}#b91c1c{% elif n.memory_percent >= 80 %}#925800{% else %}#00205B{% endif %};">{{ n.memory_percent }}%</strong>
@@ -1118,26 +1132,16 @@
                 {% endfor %}
             </div>
 
-            {% if ceph_summaries %}
+            {% if infra_storage_pools %}
             <div id="infraCapCeph" class="ws-hidden" style="display: flex; flex-direction: column; gap: 0.75rem;">
-                {% for cs in ceph_summaries %}
+                {% for pool in infra_storage_pools %}
                     <div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
-                            <span style="font-weight: 700; color: #1e293b;">{{ cs.label }} SSD Pool <span style="font-weight: 500; color: #64748b;">&bull; {{ cs.ssd_used_gb }} / {{ cs.ssd_total_gb }} GB</span></span>
-                            <strong class="tabular-nums" style="color: {% if cs.ssd_percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ cs.ssd_percent }}%</strong>
+                            <span style="font-weight: 700; color: #1e293b;">{{ pool.label }} <span style="font-weight: 500; color: #64748b;">&bull; {{ pool.detail }}</span></span>
+                            <strong class="tabular-nums" style="color: {% if pool.percent >= 90 %}#b91c1c{% elif pool.percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ pool.percent }}%</strong>
                         </div>
                         <div class="bar-track">
-                            <div class="bar-fill" style="width: {{ cs.ssd_percent }}%; background: {% if cs.ssd_percent >= 90 %}#dc2626{% elif cs.ssd_percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
-                            <div class="bar-tick" style="left: 80%;"></div>
-                        </div>
-                    </div>
-                    <div>
-                        <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
-                            <span style="font-weight: 700; color: #1e293b;">{{ cs.label }} HDD Pool <span style="font-weight: 500; color: #64748b;">&bull; {{ cs.hdd_used_gb }} / {{ cs.hdd_total_gb }} GB</span></span>
-                            <strong class="tabular-nums" style="color: {% if cs.hdd_percent >= 80 %}#925800{% else %}#3f6e00{% endif %};">{{ cs.hdd_percent }}%</strong>
-                        </div>
-                        <div class="bar-track">
-                            <div class="bar-fill" style="width: {{ cs.hdd_percent }}%; background: {% if cs.hdd_percent >= 90 %}#dc2626{% elif cs.hdd_percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                            <div class="bar-fill" style="width: {{ pool.percent }}%; background: {% if pool.percent >= 90 %}#dc2626{% elif pool.percent >= 80 %}#F2A900{% else %}#70B300{% endif %};"></div>
                             <div class="bar-tick" style="left: 80%;"></div>
                         </div>
                     </div>
@@ -1148,70 +1152,137 @@
 
         <!-- Right (6/12): Top Resource Consumers (Guest VMs) -->
         <div class="bento-card bento-col-6" style="justify-content: flex-start;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
                 <div>
                     <h3 style="margin: 0; font-size: 0.96rem; font-weight: 700; color: #00205B;">Top Resource Consumers (Guest VMs)</h3>
-                    <div style="font-size: 0.74rem; color: #64748b;">Highest peak RAM / CPU utilization across monitored VMs</div>
+                    <div id="topVmSub" style="font-size: 0.74rem; color: #64748b;">Top 5 active VMs by RAM utilization (click bar to inspect)</div>
                 </div>
-                <a href="{% url 'server_health_list' %}?tab=vms" style="font-size: 0.75rem; font-weight: 700; color: #00205B; text-decoration: none;">All VMs &rarr;</a>
+                <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                    <div class="pill-group">
+                        <button type="button" onclick="switchVmConsumerMetric('ram', this)" class="pill-tab top-vm-tab active">RAM</button>
+                        <button type="button" onclick="switchVmConsumerMetric('cpu', this)" class="pill-tab top-vm-tab">CPU</button>
+                        <button type="button" onclick="switchVmConsumerMetric('disk', this)" class="pill-tab top-vm-tab">Disk</button>
+                    </div>
+                    <a href="{% url 'server_health_list' %}?tab=vms" style="font-size: 0.75rem; font-weight: 700; color: #00205B; text-decoration: none;">All VMs &rarr;</a>
+                </div>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                {% for vm in top_guest_vms %}
-                    <div>
+            <div id="topVmPaneRam" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                {% for vm in top_vms_ram %}
+                    <div onclick="inspectGuestVm('{{ vm.display_name|escapejs }}');" style="cursor: pointer;" title="Inspect {{ vm.display_name }} in Guest VMs">
                         <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
                             <span style="font-weight: 700; color: #1e293b;">
                                 {{ vm.display_name }}
-                                <span style="font-weight: 500; color: #64748b;">&bull; {{ vm.cluster }} ({{ vm.peak_metric }})</span>
+                                <span style="font-weight: 500; color: #64748b;">&bull; {{ vm.cluster }} ({{ vm.memory_used_gb }}/{{ vm.memory_total_gb }} GB)</span>
                             </span>
-                            <strong class="tabular-nums" style="color: {% if vm.peak_pct >= 90 %}#b91c1c{% elif vm.peak_pct >= 75 %}#925800{% else %}#3f6e00{% endif %};">{{ vm.peak_pct }}%</strong>
+                            <strong class="tabular-nums" style="color: {% if vm.memory_percent >= 90 %}#b91c1c{% elif vm.memory_percent >= 75 %}#925800{% else %}#3f6e00{% endif %};">{{ vm.memory_percent }}%</strong>
                         </div>
                         <div class="bar-track">
-                            <div class="bar-fill" style="width: {{ vm.peak_pct }}%; background: {% if vm.peak_pct >= 90 %}#dc2626{% elif vm.peak_pct >= 75 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                            <div class="bar-fill" style="width: {{ vm.memory_percent }}%; background: {% if vm.memory_percent >= 90 %}#dc2626{% elif vm.memory_percent >= 75 %}#F2A900{% else %}#70B300{% endif %};"></div>
                         </div>
                     </div>
                 {% empty %}
                     <div style="color: #94a3b8; font-size: 0.8rem; font-style: italic; padding: 1.5rem 0;">No active guest VM telemetry available for this scope.</div>
                 {% endfor %}
             </div>
+
+            <div id="topVmPaneCpu" class="ws-hidden" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                {% for vm in top_vms_cpu %}
+                    <div onclick="inspectGuestVm('{{ vm.display_name|escapejs }}');" style="cursor: pointer;" title="Inspect {{ vm.display_name }} in Guest VMs">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
+                            <span style="font-weight: 700; color: #1e293b;">
+                                {{ vm.display_name }}
+                                <span style="font-weight: 500; color: #64748b;">&bull; {{ vm.cluster }} ({{ vm.logical_cpus }} cores)</span>
+                            </span>
+                            <strong class="tabular-nums" style="color: {% if vm.cpu_percent >= 90 %}#b91c1c{% elif vm.cpu_percent >= 75 %}#925800{% else %}#3f6e00{% endif %};">{{ vm.cpu_percent }}%</strong>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: {{ vm.cpu_percent }}%; background: {% if vm.cpu_percent >= 90 %}#dc2626{% elif vm.cpu_percent >= 75 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div style="color: #94a3b8; font-size: 0.8rem; font-style: italic; padding: 1.5rem 0;">No active CPU telemetry available for this scope.</div>
+                {% endfor %}
+            </div>
+
+            <div id="topVmPaneDisk" class="ws-hidden" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                {% for vm in top_vms_disk %}
+                    <div onclick="inspectGuestVm('{{ vm.display_name|escapejs }}');" style="cursor: pointer;" title="Inspect {{ vm.display_name }} in Guest VMs">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-bottom: 0.25rem;">
+                            <span style="font-weight: 700; color: #1e293b;">
+                                {{ vm.display_name }}
+                                <span style="font-weight: 500; color: #64748b;">&bull; {{ vm.cluster }} ({{ vm.disk_used_gb }}/{{ vm.disk_size_gb }} GB)</span>
+                            </span>
+                            <strong class="tabular-nums" style="color: {% if vm.disk_percent >= 90 %}#b91c1c{% elif vm.disk_percent >= 75 %}#925800{% else %}#3f6e00{% endif %};">{{ vm.disk_percent }}%</strong>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill" style="width: {{ vm.disk_percent }}%; background: {% if vm.disk_percent >= 90 %}#dc2626{% elif vm.disk_percent >= 75 %}#F2A900{% else %}#70B300{% endif %};"></div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div style="color: #94a3b8; font-size: 0.8rem; font-style: italic; padding: 1.5rem 0;">No OS disk percentage telemetry available for this scope.</div>
+                {% endfor %}
+            </div>
         </div>
     </div>
 
-    <!-- INFRA BENTO ROW 3: Tabbed Inventory Table (Host Clusters <-> Guest VMs) -->
+    <!-- INFRA BENTO ROW 3: Tabbed Inventory Table (Host Clusters / Drilldown Nodes <-> Guest VMs) -->
     <div class="bento-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; flex-wrap: wrap; gap: 0.75rem;">
             <div>
                 <h3 style="margin: 0; font-size: 0.98rem; font-weight: 700; color: #00205B;">Infrastructure Inventory &amp; Utilization</h3>
-                <div style="font-size: 0.74rem; color: #64748b;">Click a cluster row to scope the dashboard, or switch to Guest VMs for full VM search</div>
+                <div style="font-size: 0.74rem; color: #64748b;">
+                    {% if is_cluster_drilldown %}Showing physical member hosts for {{ selected_node }} &mdash; switch to Guest VMs to search/sort VMs
+                    {% else %}Click a cluster row to drill into member hosts, or switch to Guest VMs to search &amp; sort VMs{% endif %}
+                </div>
             </div>
-            <div class="pill-group">
-                <button type="button" onclick="switchInfraTable('nodes', this)" class="pill-tab infra-tbl-tab active">Host Clusters ({{ filtered_nodes|length }})</button>
-                <button type="button" onclick="switchInfraTable('vms', this)" class="pill-tab infra-tbl-tab">Guest VMs ({{ guest_vms_summary|length }})</button>
+            <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                {% if selected_node != 'All Nodes' %}
+                <a href="?node_select=All+Nodes&month={{ reporting_month }}&node_month={{ node_reporting_month }}&node_period_mode={{ node_period_mode|urlencode }}&node_start_date={{ node_start_date|urlencode }}&node_end_date={{ node_end_date|urlencode }}&tab=infrastructure" onclick="return goNodeScope('All Nodes');" class="pill-tab" style="background: #f1f5f9; color: #00205B;">&larr; All Nodes</a>
+                {% endif %}
+                <div class="pill-group">
+                    <button type="button" id="infraTblTabNodes" onclick="switchInfraTable('nodes', this)" class="pill-tab infra-tbl-tab active">{% if is_cluster_drilldown %}{{ selected_node }} Hosts ({{ infra_host_nodes|length }}){% else %}Host Clusters ({{ infra_host_nodes|length }}){% endif %}</button>
+                    <button type="button" id="infraTblTabVms" onclick="switchInfraTable('vms', this)" class="pill-tab infra-tbl-tab">Guest VMs ({{ guest_vms_summary|length }})</button>
+                </div>
             </div>
         </div>
 
         <!-- Guest VMs Table -->
         <div id="infraTblVms" class="ws-hidden" style="overflow-x: auto;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
-                <input id="infraVmSearch" type="search" placeholder="Filter VMs by name, host, cluster, role, or status..." oninput="filterInfraVms(this.value)" aria-label="Filter Guest VMs" style="flex: 1 1 260px; max-width: 380px; padding: 0.42rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 0.78rem; color: #0f172a; background: #f8fafc; outline: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.65rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; flex: 1 1 320px;">
+                    <input id="infraVmSearch" type="search" placeholder="Filter VMs by name, host, cluster, role, or status..." oninput="filterInfraVms(this.value)" aria-label="Filter Guest VMs" style="flex: 1 1 240px; max-width: 340px; padding: 0.42rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 0.78rem; color: #0f172a; background: #f8fafc; outline: none;">
+                    <div class="pill-group">
+                        <button type="button" onclick="setVmStatusFilter('all', this)" class="pill-tab vm-status-chip active">All</button>
+                        <button type="button" onclick="setVmStatusFilter('attention', this)" class="pill-tab vm-status-chip">Critical / Warning</button>
+                        <button type="button" onclick="setVmStatusFilter('off', this)" class="pill-tab vm-status-chip">Powered Off</button>
+                    </div>
+                </div>
                 <span id="infraVmMatchCount" style="font-size: 0.74rem; color: #64748b;">Showing {{ guest_vms_summary|length }} of {{ guest_vms_summary|length }} VMs</span>
             </div>
             <table class="bento-table">
                 <thead>
                     <tr>
-                        <th>Virtual Machine</th>
+                        <th onclick="sortInfraVms('name', this)" style="cursor: pointer; user-select: none;" title="Sort by VM name">Virtual Machine <span class="vm-sort-ind" style="color: #94a3b8; font-size: 0.68rem;">&#8597;</span></th>
                         <th>Hypervisor</th>
                         <th>Role / Workload</th>
-                        <th style="text-align: center;">Uptime SLA</th>
-                        <th style="text-align: center;">CPU Util</th>
-                        <th style="text-align: center;">Memory (RAM)</th>
-                        <th style="text-align: center;">OS Disk</th>
+                        <th onclick="sortInfraVms('uptime', this)" style="text-align: center; cursor: pointer; user-select: none;" title="Sort by Uptime SLA">Uptime SLA <span class="vm-sort-ind" style="color: #94a3b8; font-size: 0.68rem;">&#8597;</span></th>
+                        <th onclick="sortInfraVms('cpu', this)" style="text-align: center; cursor: pointer; user-select: none;" title="Sort by CPU %">CPU Util <span class="vm-sort-ind" style="color: #94a3b8; font-size: 0.68rem;">&#8597;</span></th>
+                        <th onclick="sortInfraVms('ram', this)" style="text-align: center; cursor: pointer; user-select: none;" title="Sort by Memory %">Memory (RAM) <span class="vm-sort-ind" style="color: #94a3b8; font-size: 0.68rem;">&#8597;</span></th>
+                        <th onclick="sortInfraVms('disk', this)" style="text-align: center; cursor: pointer; user-select: none;" title="Sort by OS Disk %">OS Disk <span class="vm-sort-ind" style="color: #94a3b8; font-size: 0.68rem;">&#8597;</span></th>
                         <th style="text-align: right;">Status</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for vm in guest_vms_summary %}
-                    <tr class="infra-vm-row" data-search="{{ vm.display_name|lower }} {{ vm.vmid|default:''|lower }} {{ vm.host_node|lower }} {{ vm.cluster|lower }} {{ vm.role|lower }} {{ vm.status|lower }}">
+                    <tr class="infra-vm-row"
+                        data-search="{{ vm.display_name|lower }} {{ vm.vmid|default:''|lower }} {{ vm.host_node|lower }} {{ vm.cluster|lower }} {{ vm.role|lower }} {{ vm.status|lower }}"
+                        data-status="{{ vm.status|lower }}"
+                        data-name="{{ vm.display_name|lower }}"
+                        data-uptime="{{ vm.uptime_percent|default:0 }}"
+                        data-cpu="{{ vm.cpu_percent|default:0 }}"
+                        data-ram="{{ vm.memory_percent|default:0 }}"
+                        data-disk="{{ vm.disk_percent|default:0 }}">
                         <td>
                             <div style="font-weight: 700; color: #00205B;">{{ vm.display_name }}</div>
                             {% if vm.vmid and vm.vmid != 'N/A (OLKVM)' %}
@@ -1267,12 +1338,12 @@
             </table>
         </div>
 
-        <!-- Host Clusters Capacity & Performance Table -->
+        <!-- Host Clusters / Member Hosts Capacity & Performance Table -->
         <div id="infraTblNodes" style="overflow-x: auto;">
             <table class="bento-table">
                 <thead>
                     <tr>
-                        <th>Hypervisor Cluster</th>
+                        <th>{% if is_cluster_drilldown %}Hypervisor Node{% else %}Hypervisor Cluster{% endif %}</th>
                         <th>Hosted Workloads</th>
                         <th style="text-align: center;">Uptime SLA</th>
                         <th style="text-align: center;">Down / Inc</th>
@@ -1283,11 +1354,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for node in filtered_nodes %}
-                    <tr onclick="goNodeScope('{{ node.node_name|escapejs }}');" style="cursor: pointer;" title="Scope dashboard to {{ node.display_name }}">
+                    {% for node in infra_host_nodes %}
+                    <tr {% if not is_cluster_drilldown %}onclick="goNodeScope('{{ node.node_name|escapejs }}');" style="cursor: pointer;" title="Drill into {{ node.display_name }} member hosts"{% endif %}>
                         <td>
-                            <div style="font-weight: 700; color: #00205B;">{% if node.node_name == 'OLKVM' %}OLKVM{% else %}{{ node.display_name }}{% endif %}</div>
-                            <div style="font-size: 0.7rem; color: #94a3b8;">{% if node.node_name == 'OLKVM' %}Host Cluster{% elif node.node_name == 'Proxmox HQ' %}Proxmox VE HQ Cluster ({{ node.hosted_systems }}){% elif node.node_name == 'Proxmox DR' %}Proxmox VE DR Node ({{ node.hosted_systems }}){% else %}Proxmox VE Cluster ({{ node.hosted_systems }}){% endif %}</div>
+                            <div style="font-weight: 700; color: #00205B;">{% if node.node_name == 'OLKVM' and not is_cluster_drilldown %}OLKVM{% else %}{{ node.display_name }}{% endif %}</div>
+                            <div style="font-size: 0.7rem; color: #94a3b8;">{% if is_cluster_drilldown %}{{ node.role_title }}{% elif node.node_name == 'OLKVM' %}Host Cluster{% elif node.node_name == 'Proxmox HQ' %}Proxmox VE HQ Cluster ({{ node.hosted_systems }}){% elif node.node_name == 'Proxmox DR' %}Proxmox VE DR Node ({{ node.hosted_systems }}){% else %}Proxmox VE Cluster ({{ node.hosted_systems }}){% endif %}</div>
                         </td>
                         <td>
                             <div style="{% if node.hosted_vms|length > 6 %}display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 0.75rem;{% else %}display: flex; flex-direction: column; gap: 0.2rem;{% endif %}">
@@ -1566,16 +1637,45 @@
             btn.classList.add('active');
         }
         const subEl = document.getElementById('nodeBarSub');
+        const avgWrap = document.getElementById('nodeTrendAvgWrap');
+        const slaWrap = document.getElementById('nodeTrendSlaWrap');
         const svgEl = document.getElementById('nodeBarSvg');
         if (!svgEl || !NODE_SERIES.labels) return;
 
+        const mCount = NODE_SERIES.period_months || NODE_SERIES.labels.length || 6;
         const map = {
-            uptime: { sub: '6-Month hypervisor availability (%)', vals: NODE_SERIES.uptime, min: 98, max: 100, autoMin: true, autoMax: false, decimals: 2, unit: '%', sla: NODE_SERIES.sla_target, allowZero: false },
-            ram:    { sub: 'Monthly average host cluster RAM (%)', vals: NODE_SERIES.ram, min: 0, max: 100, autoMin: false, autoMax: false, decimals: 0, unit: '%', allowZero: false },
-            cpu:    { sub: 'Monthly average hypervisor CPU (%)', vals: NODE_SERIES.cpu, min: 0, max: 100, autoMin: false, autoMax: true, decimals: 1, unit: '%', allowZero: false }
+            uptime: {
+                sub: `${mCount}-Month hypervisor availability (%)`,
+                vals: NODE_SERIES.uptime,
+                min: 98, max: 100, autoMin: true, autoMax: false, decimals: 2, unit: '%',
+                sla: NODE_SERIES.sla_target, allowZero: false,
+                avgHtml: `${mCount}-Month Avg: <strong style="color: #00205B;">${Number(NODE_SERIES.avg_uptime || 0).toFixed(2)}%</strong>`,
+                rightHtml: `Target SLA: &ge; ${NODE_SERIES.sla_target}%`,
+                rightColor: '#3f6e00'
+            },
+            ram: {
+                sub: `Monthly average host cluster RAM (%)`,
+                vals: NODE_SERIES.ram,
+                min: 0, max: 100, autoMin: false, autoMax: false, decimals: 0, unit: '%',
+                allowZero: false,
+                avgHtml: `${mCount}-Month Avg RAM: <strong style="color: #00205B;">${Number(NODE_SERIES.avg_ram || 0).toFixed(1)}%</strong>`,
+                rightHtml: `Warn Threshold: &ge; 80%`,
+                rightColor: '#925800'
+            },
+            cpu: {
+                sub: `Monthly average hypervisor CPU (%)`,
+                vals: NODE_SERIES.cpu,
+                min: 0, max: 100, autoMin: false, autoMax: true, decimals: 1, unit: '%',
+                allowZero: false,
+                avgHtml: `${mCount}-Month Avg CPU: <strong style="color: #00205B;">${Number(NODE_SERIES.avg_cpu || 0).toFixed(1)}%</strong>`,
+                rightHtml: `Warn Threshold: &ge; 75%`,
+                rightColor: '#925800'
+            }
         };
         const cfg = map[mode] || map.uptime;
         if (subEl) subEl.textContent = cfg.sub;
+        if (avgWrap) avgWrap.innerHTML = cfg.avgHtml;
+        if (slaWrap) { slaWrap.innerHTML = cfg.rightHtml; slaWrap.style.color = cfg.rightColor; }
         drawTrendLineSvg(svgEl, NODE_SERIES.labels, cfg.vals || [], cfg);
     }
 
@@ -1614,11 +1714,35 @@
         document.getElementById('infraCapCeph')?.classList.toggle('ws-hidden', kind !== 'ceph');
     }
 
+    function switchVmConsumerMetric(kind, btn) {
+        document.querySelectorAll('.top-vm-tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        document.getElementById('topVmPaneRam')?.classList.toggle('ws-hidden', kind !== 'ram');
+        document.getElementById('topVmPaneCpu')?.classList.toggle('ws-hidden', kind !== 'cpu');
+        document.getElementById('topVmPaneDisk')?.classList.toggle('ws-hidden', kind !== 'disk');
+        const subMap = {
+            ram: 'Top 5 active VMs by RAM utilization (click bar to inspect)',
+            cpu: 'Top 5 active VMs by CPU utilization (click bar to inspect)',
+            disk: 'Top 5 active VMs by OS disk utilization (click bar to inspect)'
+        };
+        const subEl = document.getElementById('topVmSub');
+        if (subEl && subMap[kind]) subEl.textContent = subMap[kind];
+    }
+
     function switchInfraTable(kind, btn) {
         document.querySelectorAll('.infra-tbl-tab').forEach(b => b.classList.remove('active'));
         if (btn) btn.classList.add('active');
         document.getElementById('infraTblVms')?.classList.toggle('ws-hidden', kind !== 'vms');
         document.getElementById('infraTblNodes')?.classList.toggle('ws-hidden', kind !== 'nodes');
+    }
+
+    let infraVmStatusFilter = 'all';
+    function setVmStatusFilter(kind, btn) {
+        infraVmStatusFilter = kind || 'all';
+        document.querySelectorAll('.vm-status-chip').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        const inp = document.getElementById('infraVmSearch');
+        filterInfraVms(inp ? inp.value : '');
     }
 
     function filterInfraVms(query) {
@@ -1627,7 +1751,15 @@
         let shown = 0;
         rows.forEach(row => {
             const hay = row.dataset.search || '';
-            const match = !needle || hay.indexOf(needle) !== -1;
+            const st = row.dataset.status || '';
+            const textMatch = !needle || hay.indexOf(needle) !== -1;
+            let statusMatch = true;
+            if (infraVmStatusFilter === 'attention') {
+                statusMatch = st === 'critical' || st === 'warning' || st === 'outage' || st === 'below sla';
+            } else if (infraVmStatusFilter === 'off') {
+                statusMatch = st === 'powered off';
+            }
+            const match = textMatch && statusMatch;
             row.classList.toggle('ws-hidden', !match);
             if (match) shown++;
         });
@@ -1635,6 +1767,46 @@
         if (countEl) countEl.textContent = `Showing ${shown} of ${rows.length} VMs`;
         const noMatch = document.getElementById('infraVmNoMatch');
         if (noMatch) noMatch.classList.toggle('ws-hidden', shown > 0 || rows.length === 0);
+    }
+
+    let vmSortState = { col: null, dir: 'desc' };
+    function sortInfraVms(col, thEl) {
+        const tbody = document.querySelector('#infraTblVms tbody');
+        if (!tbody) return;
+        if (vmSortState.col === col) {
+            vmSortState.dir = vmSortState.dir === 'desc' ? 'asc' : 'desc';
+        } else {
+            vmSortState.col = col;
+            vmSortState.dir = (col === 'name' || col === 'uptime') ? 'asc' : 'desc';
+        }
+        const rows = Array.from(tbody.querySelectorAll('tr.infra-vm-row'));
+        const dirMul = vmSortState.dir === 'asc' ? 1 : -1;
+        rows.sort((a, b) => {
+            if (col === 'name') {
+                return (a.dataset.name || '').localeCompare(b.dataset.name || '') * dirMul;
+            }
+            const av = parseFloat(a.dataset[col] || '0') || 0;
+            const bv = parseFloat(b.dataset[col] || '0') || 0;
+            return (av - bv) * dirMul;
+        });
+        const noMatch = document.getElementById('infraVmNoMatch');
+        rows.forEach(r => tbody.insertBefore(r, noMatch || null));
+        document.querySelectorAll('#infraTblVms .vm-sort-ind').forEach(s => { s.innerHTML = '&#8597;'; s.style.color = '#94a3b8'; });
+        const ind = thEl ? thEl.querySelector('.vm-sort-ind') : null;
+        if (ind) {
+            ind.innerHTML = vmSortState.dir === 'asc' ? '&#8593;' : '&#8595;';
+            ind.style.color = '#00205B';
+        }
+    }
+
+    function inspectGuestVm(vmName) {
+        const vmsTabBtn = document.getElementById('infraTblTabVms');
+        switchInfraTable('vms', vmsTabBtn);
+        setVmStatusFilter('all', document.querySelector('.vm-status-chip'));
+        const inp = document.getElementById('infraVmSearch');
+        if (inp) inp.value = vmName || '';
+        filterInfraVms(vmName || '');
+        document.getElementById('infraTblVms')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function openExportModal() {

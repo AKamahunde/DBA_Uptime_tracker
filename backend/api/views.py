@@ -4436,6 +4436,22 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     scoped_node_detail = filtered_nodes[0] if (len(filtered_nodes) == 1) else None
 
+    if selected_node == 'OLKVM' and olkvm_workloads:
+        infra_host_nodes = olkvm_workloads
+        is_cluster_drilldown = True
+    elif selected_node == 'Proxmox' and pve_prod_members:
+        infra_host_nodes = pve_prod_members
+        is_cluster_drilldown = True
+    elif selected_node == 'Proxmox HQ' and pve_hq_members:
+        infra_host_nodes = pve_hq_members
+        is_cluster_drilldown = True
+    elif selected_node == 'Proxmox DR' and pve_dr_members:
+        infra_host_nodes = pve_dr_members
+        is_cluster_drilldown = True
+    else:
+        infra_host_nodes = filtered_nodes
+        is_cluster_drilldown = False
+
     shared_storage_records = []
     seen_shared = set()
     for n in filtered_nodes:
@@ -4786,6 +4802,29 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     ceph_hq_summary = _build_ceph_summary('ceph-hq', 'Ceph HQ', 'nmshqcluster', ('All Nodes', 'Proxmox HQ', 'nmspvehq1', 'nmspvehq2'))
     ceph_summaries = [c for c in (ceph_hq_summary, ceph_dr_summary) if c]
 
+    infra_storage_pools = []
+    for sr in shared_storage_records:
+        if sr.get('cluster') in ('OLKVM', 'Proxmox') and sr.get('total_gb', 0) > 0:
+            infra_storage_pools.append({
+                'label': f"{sr['cluster']} {sr['storage_id']}",
+                'detail': f"{sr['used_gb']} / {sr['total_gb']} GB ({sr['type_label']})",
+                'percent': round(float(sr.get('percent') or 0.0), 2),
+                'is_ceph': False,
+            })
+    for cs in ceph_summaries:
+        infra_storage_pools.append({
+            'label': f"{cs['label']} SSD Pool",
+            'detail': f"{cs['ssd_used_gb']} / {cs['ssd_total_gb']} GB",
+            'percent': round(float(cs.get('ssd_percent') or 0.0), 2),
+            'is_ceph': True,
+        })
+        infra_storage_pools.append({
+            'label': f"{cs['label']} HDD Pool",
+            'detail': f"{cs['hdd_used_gb']} / {cs['hdd_total_gb']} GB",
+            'percent': round(float(cs.get('hdd_percent') or 0.0), 2),
+            'is_ceph': True,
+        })
+
     # Scope dispatch
     if selected_node == 'All Nodes':
         for r in [vmsan_rec, nmsddbkp_rec, u01_rec, fra_rec, stage_rec, fmw_rec, pve_local_summary_rec] + hq_cap_records + dr_cap_records:
@@ -4956,8 +4995,16 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             'has_data': has_m_data,
         })
 
+    first_active_idx = next((idx for idx, m in enumerate(node_trend_months) if m['has_data']), None)
+    if first_active_idx is not None and first_active_idx > 0:
+        node_trend_months = node_trend_months[first_active_idx:]
+
     valid_vals = [m['value'] for m in node_trend_months if m['has_data'] and m['value'] > 0.0]
     node_trend_recent_avg = round(sum(valid_vals) / len(valid_vals), 2) if valid_vals else 100.0
+    valid_rams = [m['ram_pct'] for m in node_trend_months if m['has_data']]
+    node_trend_ram_avg = round(sum(valid_rams) / len(valid_rams), 1) if valid_rams else 0.0
+    valid_cpus = [m['cpu_pct'] for m in node_trend_months if m['has_data']]
+    node_trend_cpu_avg = round(sum(valid_cpus) / len(valid_cpus), 1) if valid_cpus else 0.0
 
     min_v = min((valid_vals or [100.0]) + [target_node_sla])
     y_min = math.floor(min_v - 0.2) if min_v < 98.0 else 98.0
@@ -4965,8 +5012,9 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     y_range = max(0.1, y_max - y_min)
 
     pts = []
+    n_step = 315 / max(1, len(node_trend_months) - 1) if len(node_trend_months) > 1 else 0
     for idx, m in enumerate(node_trend_months):
-        x = 42 + idx * 63
+        x = round(42 + idx * n_step, 1)
         m['x'] = x
         if m['has_data'] and m['value'] > 0.0:
             y = 22 + (100.0 - m['value']) * 96 / y_range
@@ -4987,6 +5035,18 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
 
     node_attention_items = []
 
+    def _infer_node_scope(target_txt):
+        tl = (target_txt or '').lower()
+        if 'hq' in tl or 'ceph-hq' in tl:
+            return 'Proxmox HQ'
+        if 'dr' in tl or 'ceph-dr' in tl:
+            return 'Proxmox DR'
+        if 'pve' in tl or 'proxmox' in tl:
+            return 'Proxmox'
+        if 'olkvm' in tl or 'infra' in tl or 'ebs' in tl:
+            return 'OLKVM'
+        return None
+
     # 1. Staging review alerts (Infrastructure scope)
     infra_staging_qs = IncidentStaging.objects.filter(
         status='Awaiting Review',
@@ -5001,6 +5061,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
     if infra_staging_count > 0:
         node_attention_items.append({
             'type': 'warning',
+            'url_name': 'incident_staging_list',
             'message': f"Staging Area: {infra_staging_count} infrastructure alert(s) awaiting SysAdmin review."
         })
 
@@ -5018,6 +5079,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         inc_target = inc.node_name or inc.system or 'Infrastructure'
         node_attention_items.append({
             'type': 'danger',
+            'scope': _infer_node_scope(inc_target),
             'message': f"Open Incident: {inc.ticket or 'INC-'+str(inc.id)} ({inc_target}) &mdash; {inc.severity} priority."
         })
 
@@ -5036,6 +5098,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         inc_target = inc.node_name or inc.system or 'Infrastructure'
         node_attention_items.append({
             'type': 'warning',
+            'scope': _infer_node_scope(inc_target),
             'message': f"Resolved Outage: <strong>{inc.ticket or 'INC-'+str(inc.id)} ({inc_target})</strong> &mdash; {inc.duration_hrs or 0} hrs downtime on {inc.date.strftime('%d %b %Y')}."
         })
     # Build Guest Virtual Machine Fleet status summary
@@ -5065,6 +5128,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         if ceph_s['status'] in ('Warning', 'Critical') and _is_fresh_ts(ceph_s.get('updated_at')):
             node_attention_items.append({
                 'type': 'danger' if ceph_s['status'] == 'Critical' else 'warning',
+                'scope': 'Proxmox HQ' if ceph_s['label'] == 'Ceph HQ' else 'Proxmox DR',
                 'message': f"<strong>{ceph_s['label']} ({ceph_s['cluster']}):</strong> {ceph_s['summary_text']}"
             })
     seen_backup_clusters = set()
@@ -5073,6 +5137,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         if not n['has_data']:
             node_attention_items.append({
                 'type': 'warning',
+                'scope': n['node_name'],
                 'message': f"<strong>{display_label}:</strong> No Prometheus telemetry synced yet."
             })
             continue
@@ -5085,34 +5150,40 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 seen_backup_clusters.add(n['node_name'])
                 node_attention_items.append({
                     'type': 'warning',
+                    'scope': n['node_name'],
                     'message': f"<strong>{n['node_name']} Backups:</strong> {int(n['slow_queries'])} guest VM(s) flagged without Proxmox backup coverage."
                 })
 
         if n['uptime_percent'] < target_node_sla:
             node_attention_items.append({
                 'type': 'danger',
+                'scope': n['node_name'],
                 'message': f"<strong>{display_label} Uptime:</strong> Node availability ({n['uptime_percent']}%) is below the {target_node_sla}% SLA target."
             })
 
         if n['cpu_percent'] > 90:
             node_attention_items.append({
                 'type': 'danger',
+                'scope': n['node_name'],
                 'message': f"<strong>{display_label} CPU Critical:</strong> CPU utilisation is at {n['cpu_percent']}% (&gt; 90% threshold)."
             })
         elif n['cpu_percent'] > 75:
             node_attention_items.append({
                 'type': 'warning',
+                'scope': n['node_name'],
                 'message': f"<strong>{display_label} CPU Warning:</strong> Elevated CPU utilisation at {n['cpu_percent']}%."
             })
 
         if n['memory_percent'] > 90:
             node_attention_items.append({
                 'type': 'danger',
+                'scope': n['node_name'],
                 'message': f"<strong>{display_label} Memory Critical:</strong> RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB)."
             })
         elif n['memory_percent'] > 80:
             node_attention_items.append({
                 'type': 'warning',
+                'scope': n['node_name'],
                 'message': f"<strong>{display_label} Memory Warning:</strong> RAM usage is at {n['memory_percent']}% ({n['memory_used_gb']}/{n['memory_total_gb']} GB)."
             })
 
@@ -5121,11 +5192,13 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             if d['percent'] > 90:
                 node_attention_items.append({
                     'type': 'danger',
+                    'scope': n['node_name'],
                     'message': f"<strong>{disk_lbl}:</strong> Critical disk usage at {d['percent']}% ({d['free_gb']} GB free of {d['size_gb']} GB)."
                 })
             elif d['percent'] > 80:
                 node_attention_items.append({
                     'type': 'warning',
+                    'scope': n['node_name'],
                     'message': f"<strong>{disk_lbl}:</strong> High disk usage at {d['percent']}% ({d['free_gb']} GB free of {d['size_gb']} GB)."
                 })
 
@@ -5139,12 +5212,14 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             lvl = 'Critical' if vm.get('memory_percent', 0) >= 90 else 'High'
             node_attention_items.append({
                 'type': 'danger' if vm_st == 'Critical' else 'warning',
+                'vm_name': vm.get('display_name'),
                 'message': f"<strong>VM {vm_lbl} ({vm_scope}):</strong> {lvl} RAM usage at {vm['memory_percent']}% ({vm['memory_used_gb']}/{vm['memory_total_gb']} GB)."
             })
         elif vm.get('cpu_percent', 0) >= 75:
             lvl = 'Critical' if vm.get('cpu_percent', 0) >= 90 else 'High'
             node_attention_items.append({
                 'type': 'danger' if vm_st == 'Critical' else 'warning',
+                'vm_name': vm.get('display_name'),
                 'message': f"<strong>VM {vm_lbl} ({vm_scope}):</strong> {lvl} CPU usage at {vm['cpu_percent']}%."
             })
 
@@ -5169,16 +5244,45 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             f"Total provisioned storage stands at {kpi_total_storage_gb} GB ({kpi_used_storage_gb} GB used, {kpi_storage_used_pct}%)."
         )
 
+    sync_candidates = []
+    for n in filtered_nodes:
+        if n.get('updated_at'):
+            sync_candidates.append(n['updated_at'])
+    for cs in ceph_summaries:
+        if cs.get('updated_at'):
+            sync_candidates.append(cs['updated_at'])
+    for vm in guest_vms_summary:
+        if vm.get('last_updated'):
+            sync_candidates.append(vm['last_updated'])
+    norm_sync = []
+    for ts in sync_candidates:
+        if timezone.is_naive(ts):
+            ts = timezone.make_aware(ts, timezone.get_current_timezone())
+        norm_sync.append(ts)
+    latest_sync_ts = max(norm_sync) if norm_sync else None
+    infra_is_stale = bool(is_live_window and latest_sync_ts and (now_utc - latest_sync_ts).total_seconds() > 24 * 3600)
+    if latest_sync_ts:
+        local_sync = timezone.localtime(latest_sync_ts)
+        local_today = timezone.localtime(now_utc).date()
+        infra_last_synced_str = f"Synced Today {local_sync.strftime('%H:%M')}" if local_sync.date() == local_today else f"Synced {local_sync.strftime('%d %b %H:%M')}"
+    else:
+        infra_last_synced_str = ""
+
     node_trend_series_json = json.dumps({
         'labels': [m['name'].upper() for m in node_trend_months],
         'uptime': [m['value'] for m in node_trend_months],
         'ram': [m.get('ram_pct', 0.0) for m in node_trend_months],
         'cpu': [m.get('cpu_pct', 0.0) for m in node_trend_months],
         'sla_target': target_node_sla,
+        'avg_uptime': node_trend_recent_avg,
+        'avg_ram': node_trend_ram_avg,
+        'avg_cpu': node_trend_cpu_avg,
+        'period_months': len(node_trend_months),
     })
 
+    active_vms_non_off = [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off']
     top_guest_vms = sorted(
-        [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off'],
+        active_vms_non_off,
         key=lambda vm: max(float(vm.get('memory_percent', 0) or 0), float(vm.get('cpu_percent', 0) or 0)),
         reverse=True,
     )[:5]
@@ -5187,6 +5291,22 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         cpu_p = float(vm.get('cpu_percent', 0) or 0)
         vm['peak_pct'] = round(max(mem_p, cpu_p), 1)
         vm['peak_metric'] = 'RAM' if mem_p >= cpu_p else 'CPU'
+
+    top_vms_ram = sorted(
+        active_vms_non_off,
+        key=lambda vm: float(vm.get('memory_percent', 0) or 0),
+        reverse=True,
+    )[:5]
+    top_vms_cpu = sorted(
+        active_vms_non_off,
+        key=lambda vm: float(vm.get('cpu_percent', 0) or 0),
+        reverse=True,
+    )[:5]
+    top_vms_disk = sorted(
+        [vm for vm in active_vms_non_off if float(vm.get('disk_percent', 0) or 0) > 0],
+        key=lambda vm: float(vm.get('disk_percent', 0) or 0),
+        reverse=True,
+    )[:5]
 
     active_vms_for_bars = sorted(
         [vm for vm in guest_vms_summary if vm.get('status') != 'Powered Off' and vm.get('has_data')],
@@ -5247,9 +5367,17 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         'prometheus_url': PROMETHEUS_URL,
         'node_overview_data': node_overview_data,
         'filtered_nodes': filtered_nodes,
+        'infra_host_nodes': infra_host_nodes,
+        'is_cluster_drilldown': is_cluster_drilldown,
         'scoped_node_detail': scoped_node_detail,
         'guest_vms_summary': guest_vms_summary,
         'top_guest_vms': top_guest_vms,
+        'top_vms_ram': top_vms_ram,
+        'top_vms_cpu': top_vms_cpu,
+        'top_vms_disk': top_vms_disk,
+        'infra_storage_pools': infra_storage_pools,
+        'infra_last_synced_str': infra_last_synced_str,
+        'infra_is_stale': infra_is_stale,
         'guest_vm_kpis': guest_vm_kpis,
         'vm_fleet_sparkline': vm_fleet_sparkline,
         'node_trend_series_json': node_trend_series_json,
