@@ -1567,6 +1567,7 @@
     const INCIDENT_LIST_URL = "{% url 'incident_list' %}";
     const REPLICATION_LIST_URL = "{% url 'replication_list' %}";
     const SERVER_HEALTH_SYNC_URL = "{% url 'server_health_list' %}?tab=nodes";
+    const PROM_SYNCING_BG = {{ prom_syncing_bg|yesno:"true,false" }};
 
     function drawTrendLineSvg(svgEl, labels, values, cfg) {
         if (!svgEl || !labels || !labels.length) return;
@@ -2247,6 +2248,9 @@
         renderNodeChart('uptime');
         restoreUiStateAfterRefresh();
         scheduleAutoRefresh();
+        if (PROM_SYNCING_BG) {
+            setTimeout(triggerSmartAutoRefresh, 8000);
+        }
     });
 </script>
 {% endblock %}

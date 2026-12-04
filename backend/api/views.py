@@ -1,12 +1,58 @@
 _LAST_CONN_PRUNE = {}
+import json
+import os
+import sys
+import threading
+import time
 from django.shortcuts import render, redirect, get_object_or_404
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse, HttpResponse
-import json
-import os
+
+_PROM_BG_LOCK = threading.Lock()
+_PROM_LAST_BG_TRIGGER = 0.0
+
+
+def _maybe_trigger_bg_prometheus_sync(latest_prom_ts, now_utc, cooldown_secs=300):
+    """Triggers a non-blocking background Prometheus sync when live telemetry is >= 5 minutes old."""
+    global _PROM_LAST_BG_TRIGGER
+    if 'test' in sys.argv or os.environ.get('DISABLE_BG_PROM_SYNC') == '1':
+        return False
+    age_secs = (now_utc - latest_prom_ts).total_seconds() if latest_prom_ts else (cooldown_secs + 1)
+    if age_secs < cooldown_secs:
+        return False
+
+    now_mono = time.monotonic()
+    with _PROM_BG_LOCK:
+        if (now_mono - _PROM_LAST_BG_TRIGGER) < cooldown_secs:
+            return False
+        try:
+            from django.core.cache import cache
+            if not cache.add('dbtrac_prom_bg_sync_lock', 1, timeout=cooldown_secs):
+                return False
+        except Exception:
+            pass
+        _PROM_LAST_BG_TRIGGER = now_mono
+
+    def _bg_worker():
+        try:
+            from django.db import close_old_connections
+            from etl.services.rest_client import sync_all_nodes_from_prometheus
+            close_old_connections()
+            sync_all_nodes_from_prometheus()
+        except Exception:
+            pass
+        finally:
+            try:
+                from django.db import close_old_connections
+                close_old_connections()
+            except Exception:
+                pass
+
+    threading.Thread(target=_bg_worker, name="dbtrac-prom-bg-sync", daemon=True).start()
+    return True
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib import messages
@@ -5517,6 +5563,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         except Exception:
             pass
     latest_prom_ts = max(prom_candidates) if prom_candidates else None
+    prom_syncing_bg = _maybe_trigger_bg_prometheus_sync(latest_prom_ts, now_utc) if is_live_window else False
     prom_is_stale = bool(is_live_window and latest_prom_ts and (now_utc - latest_prom_ts).total_seconds() > 900)
     prom_last_synced_str = _fmt_sync_badge("Prom", latest_prom_ts)
 
@@ -5670,6 +5717,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         'infra_is_stale': infra_is_stale,
         'prom_last_synced_str': prom_last_synced_str,
         'prom_is_stale': prom_is_stale,
+        'prom_syncing_bg': prom_syncing_bg,
         'agent_last_synced_str': agent_last_synced_str,
         'agent_is_stale': agent_is_stale,
         'telemetry_sync_tooltip': telemetry_sync_tooltip,
