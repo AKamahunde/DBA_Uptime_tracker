@@ -1737,6 +1737,16 @@ def dashboard(request):
         end_date=node_end_date,
         period_display=node_period_display,
     ))
+    local_hr = timezone.localtime(timezone.now()).hour
+    if 5 <= local_hr < 12:
+        greeting_prefix = 'Good Morning'
+    elif 12 <= local_hr < 17:
+        greeting_prefix = 'Good Afternoon'
+    elif 17 <= local_hr < 21:
+        greeting_prefix = 'Good Evening'
+    else:
+        greeting_prefix = 'Welcome Back'
+    context['greeting_prefix'] = greeting_prefix
     return render(request, 'dashboard.html', context)
 
 @login_required

@@ -332,7 +332,7 @@
 <!-- CANVAS-CLEAN HEADER ROW (Greeting Left + Compact Filter & Export Pills Right) -->
 <div class="bento-header-bar" style="margin-bottom: 1.15rem;">
     <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700; color: #00205B; letter-spacing: -0.015em;">
-        Welcome Back, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
+        <span id="dashboardGreetingPrefix">{{ greeting_prefix|default:"Welcome Back" }}</span>, <span style="font-weight: 400; color: #94a3b8;">{{ user_display_name|default:user.username }}</span>
     </h2>
 
     <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
@@ -2230,7 +2230,19 @@
         }
     }
 
+    function updateDashboardGreeting() {
+        const el = document.getElementById('dashboardGreetingPrefix');
+        if (!el) return;
+        const hr = new Date().getHours();
+        let txt = 'Welcome Back';
+        if (hr >= 5 && hr < 12) txt = 'Good Morning';
+        else if (hr >= 12 && hr < 17) txt = 'Good Afternoon';
+        else if (hr >= 17 && hr < 21) txt = 'Good Evening';
+        el.textContent = txt;
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
+        updateDashboardGreeting();
         renderDbChart('avail');
         renderNodeChart('uptime');
         restoreUiStateAfterRefresh();
