@@ -461,7 +461,8 @@ flowchart LR
 Prometheus scrapes Node Exporters across hypervisors on port 9100 as well as Proxmox (`pve_exporter`) and Ceph DR (`ceph-dr`) targets. DBTRAC ingests these metrics via `sync_all_nodes_from_prometheus()` (in `backend/etl/services/rest_client.py`) and the standalone `docs/deployment/prometheus_node_agent.py` push agent, both supporting **dynamic node discovery**:
 
 * **Dynamic `node_exporter` Discovery (`discover_node_exporter_nodes()`):** Queries `node_uname_info` and `node_memory_MemTotal_bytes` to automatically pick up any newly added `node_exporter` targets while preserving friendly metadata for known OLKVM hosts (`nmsinfra.nms.go.ug`, `nmsebs.nms.go.ug`) and deduplicating Proxmox hosts / `localhost`.
-* **Dynamic Proxmox Cluster & Storage Discovery (`discover_proxmox_nodes()`):** Queries `pve_up` and `pve_cpu_usage_ratio` across Prod (`10.10.17.34`) and DR (`192.168.81.51`) clusters to automatically detect newly added cluster nodes, guest VMs (`fetch_proxmox_vms_from_prometheus()`), and Ceph DR cluster health (`fetch_ceph_dr_from_prometheus()`). In `prometheus_node_agent.py`, Proxmox storage pools are also discovered dynamically via `pve_disk_size_bytes`.
+* **Dynamic Proxmox Cluster & Storage Discovery (`discover_proxmox_nodes()`):** Queries `pve_up` and `pve_cpu_usage_ratio` across Prod (`10.10.17.34`), HQ (`192.168.80.51`), and DR (`192.168.81.51`) clusters to automatically detect newly added cluster nodes, guest VMs (`fetch_proxmox_vms_from_prometheus()`), and Ceph cluster health (`fetch_ceph_dr_from_prometheus()`, `fetch_ceph_hq_from_prometheus()`). In `prometheus_node_agent.py`, Proxmox storage pools are also discovered dynamically via `pve_disk_size_bytes`.
+* **Non-Blocking 5-Minute Background Auto-Sync (`_maybe_trigger_bg_prometheus_sync()`):** Alongside scheduled `sync_prometheus` / `sync_prometheus_nodes` cron jobs, live dashboard views check Prometheus telemetry age on load; when `>= 300s` old (and not running under test harnesses), a thread- and cache-locked daemon worker (`dbtrac-prom-bg-sync`) runs `sync_all_nodes_from_prometheus()` asynchronously without blocking the HTTP response, triggering a single soft follow-up refresh (`PROM_SYNCING_BG`, 8s) so fresh metrics appear automatically.
 
 ```mermaid
 flowchart TB
@@ -695,26 +696,28 @@ Let:
 ## 9. Monitoring Dashboards & User Interfaces
 
 ### 9.1 Database Operations Executive Dashboard
-* **Primary Route:** `/`
-* **Features:** Comprehensive executive KPI summaries, SLA status cards for Oracle, MySQL, and MS SQL Server, backup reliability indicators, replication health badges, and trend sparklines.
-* **Filter Controls:** Month-by-month historical selector enabling audits of previous fiscal periods.
+* **Primary Route:** `/` (`?tab=databases`)
+* **Features:** Bento KPI hero and summary cards, SLA status cards for Oracle, MySQL, MS SQL Server, and PostgreSQL, backup reliability indicators, replication health badges, 6-month SVG availability/backup/downtime trend switcher, and active DB connection pulse bars (`ORA`, `MY`, `MS`, `PG`).
+* **Interactive Alert Detail Modal & Sync Pill:** Clicking any item in **Database Alerts** opens the shared detail modal (`openDbAlertModal()`) with unclipped diagnostic context and direct links to **Replication Monitor**, **Backup Register**, **Incident Register**, **Staging Review**, or engine scoping (`goDbScope()`). Header displays a consolidated `Last Synced:` pill with 5-minute smart auto-refresh toggle.
+* **Filter Controls:** Engine scope selector (`All Databases`, `Oracle`, `MySQL`, `MS SQL Server`, `PostgreSQL`) and period popover (`By Month`, `Last 7 Days`, `Last 30 Days`, `This Quarter`, `Year to Date`, `Custom Range`).
 
 ### 9.2 Infrastructure & Virtualization Dashboard
-* **Primary Routes:** `/dashboard/#node-infrastructure`, `/server_health/`, `/incidents/?tab=infrastructure`, and `/capacity/?tab=infrastructure`
-* **Features:** Dedicated visibility into OLKVM and Proxmox hypervisor nodes, combined with real-time Guest Virtual Machine Fleet tracking:
-  * **Hypervisor Node Overview Table:** Consolidated at physical node level (`OLKVM`, `pvenode1`, `pvenode2`, `pvenode3`), featuring the dedicated **Hosted VMs / Workloads** column with interactive status pills, weighted CPU, combined memory, and multi-tier storage tracking.
-  * **Guest Virtual Machine Fleet Status (Single Pane of Glass):** A comprehensive status matrix embedded directly on the main dashboard and at `/server_health/?tab=vms`, rendering the latest compute, RAM, OS disk, and SLA uptime for each production VM (`nmsinfra`, `nmsebs`, `databasevm`, `tomcatvm`, `jumphostvm`, `monitoringvm`).
-  * **Two-Tier Server Health Architecture:** Separates the deduplicated current fleet snapshot from the paginated historical telemetry audit trail (550+ log records).
-* **Node Filter:** Instant selector for `All Nodes`, `OLKVM`, or `Proxmox`, automatically synchronizing both host node and guest VM fleet views.
+* **Primary Routes:** `/?tab=infrastructure`, `/server-health/`, `/incidents/?tab=infrastructure`, and `/capacity/?tab=infrastructure`
+* **Features:** Dedicated Bento visibility into consolidated hypervisor clusters, Ceph storage pools, and the 39-VM Guest Virtual Machine fleet:
+  * **Consolidated Cluster View & Physical Drilldown:** In `All Nodes`, Row 2 (`Host RAM`) and Row 3 (`Host Clusters`) present 4 consolidated cluster records (**OLKVM**, **Proxmox** (`pvenode1–3`), **Proxmox HQ** (`nmspvehq1–2`), and **Proxmox DR** (`nmspvedr01`)). Clicking any cluster row (`goNodeScope()`) drills down into its individual physical member hosts with a `← All Nodes` reset pill.
+  * **Row 2 Capacity & Resource Switchers:** Left card toggles **`Host RAM | Storage Pools`** (combining `OLKVM /nmsddbkp`, `Proxmox VMSAN`, `Ceph HQ` SSD/HDD, and `Ceph DR` SSD/HDD with `80%` threshold markers and OSD badges). Right card (`Top Resource Consumers`) toggles top 5 active VMs across **`RAM | CPU | Disk`**, with click-to-inspect jumping straight to the VM row.
+  * **Default `Host Clusters` & Searchable/Sortable `Guest VMs`:** Row 3 defaults to **Host Clusters** and provides a **Guest VMs** tab with live search (`#infraVmSearch`), quick status chips (`All`, `Critical / Warning`, `Powered Off`), and sortable columns (`Name`, `Uptime SLA`, `CPU Util`, `Memory`, `OS Disk`).
+  * **Interactive Alert Detail Modal & Trend Chart:** **Hypervisor Uptime & Load Trend** trims leading zero-telemetry months and dynamically updates footer averages/thresholds across `Uptime %`, `RAM %`, and `CPU %`. Clicking **Node & Cluster Alerts** opens the shared detail modal (`openInfraAlertModal()`) with direct panel jumps (`View Storage Pools`, `Inspect Cluster VMs`, `Backup Register`, `Incident Register`, or `Staging Area`).
+* **Node Filter:** Instant selector for `All Nodes`, `OLKVM`, `Proxmox`, `Proxmox HQ`, and `Proxmox DR`, automatically synchronizing host, Ceph, and guest VM views.
 
 ### 9.3 Capacity Planning & Storage Analytics
-* **Primary Route:** `/capacity/`
-* **Features:** Storage runway cards, growth forecasting charts, filesystem utilization progress bars, and fleet-wide capacity summaries.
-* **Pagination:** Node Capacity table paginated at 10 records per page to prevent page bloat.
+* **Primary Route:** `/capacity/` (`?tab=database` and `?tab=infrastructure`)
+* **Bento Layout Redesign:** Unified pill workspace tabs, 4-card Bento KPI strip (Navy hero + Used/Free/Ceph or Growth cards), 2×2 **Cluster Tiers** Bento grid with `Storage & Ceph Pools` toggle, click-to-drilldown into physical member hosts, automatic **TB/GB formatting**, consolidated Proxmox tier 24h deltas & baseline runway labels, and borderless `.bento-table` logs.
+* **Pagination & Filtering:** Scope selectors include `All Nodes`, `OLKVM`, `Proxmox`, `Proxmox HQ`, and `Proxmox DR`; capacity log tables paginate cleanly at 10 records per page.
 
 ### 9.4 UI Standardization & Performance Controls
-* **Typography & Styling:** Minimalist, high-legibility enterprise aesthetic. Replaced cluttering rounded badges with crisp, professional typographic labels.
-* **Bento Shell Alignment:** Floating white Bento sidebar (`base.html`) aligned cleanly with the `.app-main` workspace header (`padding-top: 0.35rem`) and compact `.ws-switcher-row` / `.bento-header-bar` spacing (`dashboard.html`) for balanced above-the-fold card placement.
+* **Typography, Dynamic Greeting & Bento Shell:** High-legibility `tabular-nums` Bento aesthetic (`22px` cards, `#00205B` Navy / `#70B300` Lime / `#F2A900` Amber), borderless `.bento-table` rows without pill-fill clutter, floating white Bento sidebar (`base.html`), and a time-of-day dynamic dashboard greeting (`Good Morning`, `Good Afternoon`, `Good Evening`, `Welcome Back`).
+* **Consolidated `Last Synced:` Pill & 5-Minute Smart Auto-Refresh:** Single bordered header pill summarizing the latest sync timestamp (with full `Prometheus` vs `Agents` EAT breakdown in the hover tooltip). Clicking toggles 5-minute auto-refresh (`Auto 5m` / `Paused`), automatically deferring reloads when modals, date popovers, or VM search inputs are active and restoring active sub-tabs and scroll position via `sessionStorage`.
 * **Clean Forms:** Standardized forms with prominent red validation error alerts, inline field error highlighting, and smart fallbacks.
 
 ---
