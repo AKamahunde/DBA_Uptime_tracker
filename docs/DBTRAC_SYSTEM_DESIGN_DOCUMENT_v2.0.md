@@ -29,7 +29,7 @@
 4. **ETL (Extract, Transform, Load) Pipeline:** The network of automated collectors, host scripts, and Prometheus query bridges gathering operating metrics, transforming them to structured payloads, and posting them to authenticated ingestion endpoints.
 5. **Node Exporter:** Prometheus metric instrumentation agent deployed across host hypervisors exposing hardware and OS metrics on port 9100.
 6. **OLKVM (Oracle Linux KVM):** The hypervisor cluster hosting the enterprise Oracle Database (`nmsinfra.nms.go.ug`) and Oracle E-Business Suite Application Tier (`nmsebs.nms.go.ug`).
-7. **Proxmox VE:** The enterprise virtualization cluster (`pvenode1`, `pvenode2`, `pvenode3`) hosting internal web servers, monitoring instances, and satellite database servers.
+7. **Proxmox VE:** The enterprise virtualization clusters across Prod (`pvenode1`, `pvenode2`, `pvenode3`), HQ (`nmspvehq1`, `nmspvehq2`), and DR (`nmspvedr01`), hosting internal web, monitoring, analytics, and database VMs alongside **Ceph HQ** (`nmshqcluster`) and **Ceph DR** (`nmspvedrcluster`) storage.
 8. **Storage Runway & Headroom Engine:** Mathematical forecasting algorithm that calculates remaining storage runway before reaching configured warning thresholds (80% / 90%) using historical baseline deltas, consumption trends, and negative-growth drift dampeners.
 9. **Smart Save & Operational Duration Engine:** Core business logic in `IncidentRegister` and `sla_utils.py` calculating downtime strictly within defined SLA operating windows (e.g. 18h/day, 7 days/week for Oracle; 9h/day, 5 days/week for MySQL; 24/7 continuous for Infrastructure), excluding national statutory holidays.
 10. **Incident Staging Buffer:** Decoupled review buffer isolating automated telemetry alerts and ping failures from production SLA registers, requiring explicit DBA/SysAdmin review, intermittent outage triage (< 15 min), and promotion.
@@ -109,7 +109,7 @@ This System Design Document (SDD) establishes the definitive technical architect
 ### 1.2 Scope
 DBTRAC governs operational reliability, compliance, capacity planning, and SLA tracking across all enterprise database engines and host hypervisors supporting National Medical Stores (NMS):
 * **Monitored Database Engines:** Oracle Database 19c Enterprise/Standard, MySQL 8.x, Microsoft SQL Server 2016+.
-* **Monitored Infrastructure Hosts:** Oracle Linux KVM (OLKVM) Cluster (`nmsinfra`, `nmsebs`) and Proxmox VE Virtualization Fleet (`pvenode1`, `pvenode2`, `pvenode3`).
+* **Monitored Infrastructure Hosts:** Oracle Linux KVM (OLKVM) Cluster (`nmsinfra`, `nmsebs`), Proxmox VE Virtualization Clusters across Prod (`pvenode1`, `pvenode2`, `pvenode3`), HQ (`nmspvehq1`, `nmspvehq2`), and DR (`nmspvedr01`), Ceph storage clusters (`Ceph HQ` / `nmshqcluster`, `Ceph DR` / `nmspvedrcluster`), and 39 monitored guest VMs.
 * **Operational Capabilities:** Automated telemetry ingestion, human-in-the-loop alert triage, SLA and KPI calculations, predictive storage forecasting, automated audit trails, and executive reporting.
 
 ### 1.3 System Overview
@@ -186,7 +186,7 @@ A core tenet of DBTRAC v2.0 is the **strict architectural isolation** between Da
 
 | Parameter | Database Target Layer | Infrastructure Target Layer |
 | :--- | :--- | :--- |
-| **Monitored Scope** | Oracle Database, MySQL, MS SQL Server | OLKVM Host, Proxmox Cluster (`pvenode1`, `pvenode2`, `pvenode3`) |
+| **Monitored Scope** | Oracle Database, MySQL, MS SQL Server, PostgreSQL | OLKVM (`nmsinfra`, `nmsebs`), Proxmox Prod (`pvenode1–3`), Proxmox HQ (`nmspvehq1–2`), Proxmox DR (`nmspvedr01`), Ceph HQ/DR, &amp; Guest VMs |
 | **Operating Window** | **Oracle:** 06:00 – 24:00 (18h/d, 7d/w)<br>**MySQL/MSSQL:** 08:00 – 17:00 (9h/d, Mon–Fri) | **Continuous 24/7/365:** 24h/d, 7d/w, no holiday exclusions |
 | **Holiday Exclusions** | Excluded via `UgandaHoliday` registry | Never excluded (Hypervisors run continuously) |
 | **Ticket Notation** | Standard: `INC-YYMMDD-HHMM` | Infrastructure: `INC-INFRA-YYMMDD-HHMM` |
@@ -430,7 +430,7 @@ The primary model for operational downtime records:
 ### 6.1 Agent Topology
 Monitoring agents are decoupled from the DBTRAC core application. Telemetry gathering occurs via two primary pipelines:
 1. **Push Telemetry (REST Clients):** Local cron scripts and database jobs connecting to Oracle, MySQL, MS SQL Server, and PostgreSQL execute lightweight diagnostic queries and POST JSON payloads to DBTRAC.
-2. **Pull Telemetry (Prometheus Scraper):** DBTRAC's ETL service queries the centralized Prometheus server over HTTP PromQL to ingest host hypervisor, Guest VM, and Ceph DR metrics.
+2. **Pull Telemetry (Prometheus Scraper):** DBTRAC's ETL service queries the centralized Prometheus server over HTTP PromQL to ingest host hypervisor, Guest VM, Ceph HQ, and Ceph DR metrics.
 
 ```mermaid
 flowchart LR
@@ -458,7 +458,7 @@ flowchart LR
 ```
 
 ### 6.2 Prometheus Node Exporter & Proxmox Integration
-Prometheus scrapes Node Exporters across hypervisors on port 9100 as well as Proxmox (`pve_exporter`) and Ceph DR (`ceph-dr`) targets. DBTRAC ingests these metrics via `sync_all_nodes_from_prometheus()` (in `backend/etl/services/rest_client.py`) and the standalone `docs/deployment/prometheus_node_agent.py` push agent, both supporting **dynamic node discovery**:
+Prometheus scrapes Node Exporters across hypervisors on port 9100 as well as Proxmox (`pve_exporter` across Prod, HQ, and DR) and Ceph (`ceph-hq`, `ceph-dr`) targets. DBTRAC ingests these metrics via `sync_all_nodes_from_prometheus()` (in `backend/etl/services/rest_client.py`) and the standalone `docs/deployment/prometheus_node_agent.py` push agent, both supporting **dynamic node discovery**:
 
 * **Dynamic `node_exporter` Discovery (`discover_node_exporter_nodes()`):** Queries `node_uname_info` and `node_memory_MemTotal_bytes` to automatically pick up any newly added `node_exporter` targets while preserving friendly metadata for known OLKVM hosts (`nmsinfra.nms.go.ug`, `nmsebs.nms.go.ug`) and deduplicating Proxmox hosts / `localhost`.
 * **Dynamic Proxmox Cluster & Storage Discovery (`discover_proxmox_nodes()`):** Queries `pve_up` and `pve_cpu_usage_ratio` across Prod (`10.10.17.34`), HQ (`192.168.80.51`), and DR (`192.168.81.51`) clusters to automatically detect newly added cluster nodes, guest VMs (`fetch_proxmox_vms_from_prometheus()`), and Ceph cluster health (`fetch_ceph_dr_from_prometheus()`, `fetch_ceph_hq_from_prometheus()`). In `prometheus_node_agent.py`, Proxmox storage pools are also discovered dynamically via `pve_disk_size_bytes`.
@@ -495,7 +495,7 @@ flowchart TB
 
     N_INFRA & N_EBS & P_N1 & P_N2 & P_N3 & P_HQ1 & P_HQ2 & C_HQ & P_DR & C_DR -->|"Scraped Metrics"| PROM_SRV
     PROM_SRV -->|"PromQL (/api/v1/query)\n+ Auto-Discovery"| ETL_CMD
-    ETL_CMD -->|"Host, VM, Ceph DR & Capacity"| DB_OUT[("ServerHealth & CapacityPlanning")]
+    ETL_CMD -->|"Host, VM, Ceph HQ/DR & Capacity"| DB_OUT[("ServerHealth & CapacityPlanning")]
 ```
 
 ```mermaid
@@ -521,7 +521,9 @@ sequenceDiagram
 * **Memory Utilization:** `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100`
 * **Storage Filesystem:** `node_filesystem_free_bytes` and `node_filesystem_size_bytes` filtered by mountpoints:
   * OLKVM: `/u01` (Oracle Data), `/nmsddbkp` (Data Domain Backup), `/` (Root), `/stagearea`
-  * Proxmox: `/`, `local-lvm`, `VMSAN`
+  * Proxmox Prod (`pvenode1–3`): `VMSAN (Shared)`, `local-lvm (LVM-Thin)`, `local (Root / ISO)`
+  * Proxmox HQ (`nmspvehq1–2`) &amp; Ceph HQ (`nmshqcluster`): `PBS (HQ Shared)`, `Ceph SSD (ssd_pool)`, `HQ HDD & Local Pools`
+  * Proxmox DR (`nmspvedr01`) &amp; Ceph DR (`nmspvedrcluster`): `PBS-Backup (Shared)`, `Ceph SSD (ssd_pool)`, `Ceph HDD Pools`
 
 ### 6.3 API Ingestion Security & Authentication
 * **Header-Based Authentication:** Automated clients must pass an API token via the `X-API-KEY` HTTP header.
@@ -754,7 +756,7 @@ flowchart TD
     PWD_MW -- "No" --> ROLE_GATE{"Role / Permission Scope"}
 
     ROLE_GATE -- "DBA Permissions" --> DB_SCOPE["Database Scope\n(Oracle, MySQL, MS SQL, PostgreSQL)"]
-    ROLE_GATE -- "SysAdmin Permissions" --> INFRA_SCOPE["Infrastructure Scope\n(OLKVM, Proxmox, Ceph DR, VMs)"]
+    ROLE_GATE -- "SysAdmin Permissions" --> INFRA_SCOPE["Infrastructure Scope\n(OLKVM, Proxmox Prod/HQ/DR, Ceph HQ/DR, VMs)"]
     ROLE_GATE -- "Executive / Auditor" --> READ_ONLY["Read-Only Dashboards & Exports"]
     ROLE_GATE -- "Admin / Superuser" --> FULL_ACCESS["Full Cross-Domain + Override Control"]
 
@@ -816,7 +818,7 @@ DBTRAC generates executive-ready Excel reports formatted to corporate presentati
 | **SRD-01: SLA Tracking** | SLA Availability Engine | `views._get_dashboard_data`, `sla_utils.calculate_operational_downtime` |
 | **SRD-02: Oracle 18h Window** | SLA Business Window Logic | `sla_utils.calculate_operational_downtime` (06:00–24:00 daily filter) |
 | **SRD-03: Statutory Holidays** | Uganda Holiday Registry | `api.models.UgandaHoliday`, `views.autopopulate_fixed_holidays` |
-| **SRD-04: Infrastructure Tracking**| Hypervisor Fleet Engine | `category='Infrastructure'`, 24/7 operating model, OLKVM/Proxmox tabs |
+| **SRD-04: Infrastructure Tracking**| Hypervisor Fleet Engine | `category='Infrastructure'`, 24/7 operating model, OLKVM, Proxmox Prod/HQ/DR, Ceph HQ/DR, &amp; Guest VMs |
 | **SRD-05: Telemetry Scraper** | Prometheus ETL Integration | `etl.services.rest_client.sync_all_nodes_from_prometheus` |
 | **SRD-06: Storage Runway** | Capacity Runway Engine | `views._calculate_runway`, `CapacityPlanning` model |
 | **SRD-07: Alert Triage** | Incident Staging Buffer | `IncidentStaging`, `views.incident_staging_list`, `< 15m` blip filter |
