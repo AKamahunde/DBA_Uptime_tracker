@@ -163,16 +163,18 @@
             {% endif %}
         </form>
 
-        {% if current_tab == 'nodes' and is_admin %}
-        <form method="post" action="{% url 'server_health_sync_prometheus' %}" style="margin: 0;">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-secondary" style="background-color: #f1f5f9; color: var(--primary-navy); border: 1px solid #cbd5e1; padding: 0.45rem 0.9rem; font-weight: 600; font-size: 0.82rem; border-radius: 4px; height: 34px; cursor: pointer;">
-                Sync Prometheus
-            </button>
-        </form>
+        {% if current_tab == 'nodes' %}
+            {% if is_admin or perms.api.add_serverhealth or perms.api.add_infrastructureserverhealth %}
+            <form method="post" action="{% url 'server_health_sync_prometheus' %}" style="margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary" style="background-color: #f1f5f9; color: var(--primary-navy); border: 1px solid #cbd5e1; padding: 0.45rem 0.9rem; font-weight: 600; font-size: 0.82rem; border-radius: 4px; height: 34px; cursor: pointer;">
+                    Sync Prometheus
+                </button>
+            </form>
+            {% endif %}
         {% endif %}
 
-        {% if is_admin or perms.api.add_serverhealth %}
+        {% if can_add_sh %}
         <div style="display: flex; flex-direction: column; gap: 0.25rem; align-self: flex-end;">
             <a href="{% url 'server_health_create' %}" class="btn btn-primary" style="background-color: var(--primary-navy); border-color: var(--primary-navy); padding: 0.45rem 1.25rem; font-weight: 600; height: 34px; line-height: 20px;">+ New Record</a>
         </div>
@@ -182,11 +184,13 @@
 
 <!-- Scope Filter Tabs: Host Nodes vs Virtual Machines -->
 <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.65rem;">
+    {% if can_view_infra_sh %}
     <a href="?tab=nodes{% if selected_node != 'All Nodes' %}&node_select={{ selected_node }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" 
        style="padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600; text-decoration: none; border-radius: 6px; transition: all 0.2s;
               {% if current_tab == 'nodes' %}background: var(--primary-navy); color: #fff;{% else %}background: #f1f5f9; color: #475569;{% endif %}">
         Hypervisor Host Nodes ({{ total_node_health_count }})
     </a>
+    {% endif %}
     <a href="?tab=vms{% if selected_vm %}&vm_select={{ selected_vm }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" 
        style="padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600; text-decoration: none; border-radius: 6px; transition: all 0.2s;
               {% if current_tab == 'vms' %}background: var(--primary-navy); color: #fff;{% else %}background: #f1f5f9; color: #475569;{% endif %}">

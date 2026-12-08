@@ -349,7 +349,7 @@
                 <a href="{% url 'capacity_excel' %}?database={{ current_db|urlencode }}&start_date={{ start_date }}&end_date={{ end_date }}">Export Excel Summary</a>
             </div>
         </div>
-        {% if is_admin or perms.api.add_capacityplanning %}
+        {% if is_admin or perms.api.add_capacityplanning or perms.api.add_databasecapacity or perms.api.add_infrastructurecapacity %}
         <a href="{% url 'capacity_create' %}" class="btn" style="background: #70B300; color: #ffffff; padding: 0.44rem 1rem; font-size: 0.8rem; border-radius: 9999px; font-weight: 700; text-decoration: none;">+ New Record</a>
         {% endif %}
         {% endif %}

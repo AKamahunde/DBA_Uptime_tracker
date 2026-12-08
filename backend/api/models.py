@@ -120,12 +120,16 @@ class IncidentRegister(models.Model):
         db_table = 'incident_register'
         verbose_name = 'Incident Register'
         verbose_name_plural = 'Incident Registers'
-        default_permissions = ('add', 'view')
+        default_permissions = ('add', 'change', 'delete', 'view')
         permissions = [
             ('view_databaseincident', 'Can view Database Incidents'),
             ('view_infrastructureincident', 'Can view Infrastructure Incidents'),
             ('add_databaseincident', 'Can add Database Incidents'),
             ('add_infrastructureincident', 'Can add Infrastructure Incidents'),
+            ('change_databaseincident', 'Can change Database Incidents'),
+            ('change_infrastructureincident', 'Can change Infrastructure Incidents'),
+            ('delete_databaseincident', 'Can delete Database Incidents'),
+            ('delete_infrastructureincident', 'Can delete Infrastructure Incidents'),
         ]
 
     def save(self, *args, **kwargs):
@@ -658,10 +662,18 @@ class ServerHealth(models.Model):
         db_table = 'server_health'
         verbose_name = 'Server Health'
         verbose_name_plural = 'Server Health'
-        default_permissions = ('add', 'view')
+        default_permissions = ('add', 'change', 'delete', 'view')
         permissions = [
             ('view_databasedashboard', 'Can view Database Operations Dashboard'),
             ('view_infrastructuredashboard', 'Can view Node Infrastructure Dashboard'),
+            ('view_databaseserverhealth', 'Can view Database Server Health'),
+            ('view_infrastructureserverhealth', 'Can view Infrastructure Server Health'),
+            ('add_databaseserverhealth', 'Can add Database Server Health'),
+            ('add_infrastructureserverhealth', 'Can add Infrastructure Server Health'),
+            ('change_databaseserverhealth', 'Can change Database Server Health'),
+            ('change_infrastructureserverhealth', 'Can change Infrastructure Server Health'),
+            ('delete_databaseserverhealth', 'Can delete Database Server Health'),
+            ('delete_infrastructureserverhealth', 'Can delete Infrastructure Server Health'),
         ]
 
     def __str__(self):
@@ -730,12 +742,16 @@ class MaintenanceRegister(models.Model):
         db_table = 'maintenance_register'
         verbose_name = 'Maintenance Register'
         verbose_name_plural = 'Maintenance Registers'
-        default_permissions = ('add', 'view')
+        default_permissions = ('add', 'change', 'delete', 'view')
         permissions = [
             ('view_databasemaintenance', 'Can view Database Maintenance'),
             ('view_infrastructuremaintenance', 'Can view Infrastructure Maintenance'),
             ('add_databasemaintenance', 'Can add Database Maintenance'),
             ('add_infrastructuremaintenance', 'Can add Infrastructure Maintenance'),
+            ('change_databasemaintenance', 'Can change Database Maintenance'),
+            ('change_infrastructuremaintenance', 'Can change Infrastructure Maintenance'),
+            ('delete_databasemaintenance', 'Can delete Database Maintenance'),
+            ('delete_infrastructuremaintenance', 'Can delete Infrastructure Maintenance'),
         ]
 
     def __str__(self):
@@ -851,10 +867,16 @@ class CapacityPlanning(models.Model):
         db_table = 'capacity_planning'
         verbose_name = 'Capacity Planning'
         verbose_name_plural = 'Capacity Planning'
-        default_permissions = ('add', 'view')
+        default_permissions = ('add', 'change', 'delete', 'view')
         permissions = [
             ('view_databasecapacity', 'Can view Database Capacity'),
             ('view_infrastructurecapacity', 'Can view Infrastructure Capacity'),
+            ('add_databasecapacity', 'Can add Database Capacity'),
+            ('add_infrastructurecapacity', 'Can add Infrastructure Capacity'),
+            ('change_databasecapacity', 'Can change Database Capacity'),
+            ('change_infrastructurecapacity', 'Can change Infrastructure Capacity'),
+            ('delete_databasecapacity', 'Can delete Database Capacity'),
+            ('delete_infrastructurecapacity', 'Can delete Infrastructure Capacity'),
         ]
 
     def __str__(self):
@@ -906,7 +928,7 @@ class UgandaHoliday(models.Model):
         db_table = 'uganda_holidays'
         verbose_name = 'Uganda Holiday'
         verbose_name_plural = 'Uganda Holidays'
-        default_permissions = ('add', 'view')
+        default_permissions = ('add', 'change', 'delete', 'view')
 
     def __str__(self):
         return f"{self.name} - {self.holiday_date}"
@@ -988,7 +1010,15 @@ class IncidentStaging(models.Model):
         db_table = 'incident_staging'
         verbose_name = 'Incident Staging'
         verbose_name_plural = 'Incident Staging Records'
-        default_permissions = ('add', 'view')
+        default_permissions = ('add', 'change', 'delete', 'view')
+        permissions = [
+            ('view_databasestaging', 'Can view Database Incident Staging'),
+            ('view_infrastructurestaging', 'Can view Infrastructure Incident Staging'),
+            ('change_databasestaging', 'Can change/promote Database Incident Staging'),
+            ('change_infrastructurestaging', 'Can change/promote Infrastructure Incident Staging'),
+            ('delete_databasestaging', 'Can delete Database Incident Staging'),
+            ('delete_infrastructurestaging', 'Can delete Infrastructure Incident Staging'),
+        ]
 
     def __str__(self):
         return f"Staged {self.database} ({self.start}) - {self.status}"

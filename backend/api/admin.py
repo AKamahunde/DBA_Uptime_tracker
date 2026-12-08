@@ -1,5 +1,15 @@
 from django.contrib import admin
-from .models import IncidentRegister, ReplicationMonitor, BackupRecovery, ServerHealth, MaintenanceRegister, CapacityPlanning
+from .models import (
+    IncidentRegister,
+    IncidentStaging,
+    ReplicationMonitor,
+    BackupRecovery,
+    ServerHealth,
+    MaintenanceRegister,
+    CapacityPlanning,
+    SLAConfig,
+    UgandaHoliday,
+)
 
 @admin.register(IncidentRegister)
 class IncidentRegisterAdmin(admin.ModelAdmin):
@@ -36,4 +46,24 @@ class CapacityPlanningAdmin(admin.ModelAdmin):
     list_display = ['month', 'database', 'database_size_gb', 'disk_used_percent']
     list_filter = ['database']
     search_fields = ['database', 'largest_table']
+
+
+@admin.register(IncidentStaging)
+class IncidentStagingAdmin(admin.ModelAdmin):
+    list_display = ['start', 'category', 'database', 'system', 'status', 'duration_hrs']
+    list_filter = ['category', 'status', 'database']
+    search_fields = ['system', 'node_name', 'root_cause']
+
+
+@admin.register(SLAConfig)
+class SLAConfigAdmin(admin.ModelAdmin):
+    list_display = ['month', 'database', 'target_hours', 'sla_percent']
+    list_filter = ['database']
+    search_fields = ['database']
+
+
+@admin.register(UgandaHoliday)
+class UgandaHolidayAdmin(admin.ModelAdmin):
+    list_display = ['holiday_date', 'name']
+    search_fields = ['name']
 
