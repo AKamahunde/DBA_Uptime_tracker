@@ -1039,7 +1039,7 @@ def dashboard(request):
 
     if not can_view_db_dashboard and not can_view_infra_dashboard:
         # Route users without dashboard permissions directly to their operational workspace
-        if request.user.has_perm('api.view_serverhealth') or request.user.has_perm('api.view_infrastructureserverhealth') or request.user.has_perm('api.view_databaseserverhealth'):
+        if request.user.has_perm('api.view_infrastructureserverhealth') or request.user.has_perm('api.view_databaseserverhealth'):
             return redirect('server_health_list')
         elif request.user.has_perm('api.view_infrastructureincident') or request.user.has_perm('api.view_databaseincident') or is_sysadmin_user(request.user):
             return redirect('incident_list')
@@ -2338,9 +2338,9 @@ def dashboard_excel(request):
 @login_required
 def incident_list(request):
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_view_db_incident = is_admin_or_super or request.user.has_perm('api.view_databaseincident') or request.user.has_perm('api.view_incidentregister')
-    can_view_infra_incident = is_admin_or_super or request.user.has_perm('api.view_infrastructureincident') or request.user.has_perm('api.view_incidentregister')
-    can_view_all_incidents = is_admin_or_super or (can_view_db_incident and can_view_infra_incident) or request.user.has_perm('api.view_incidentregister')
+    can_view_db_incident = is_admin_or_super or request.user.has_perm('api.view_databaseincident')
+    can_view_infra_incident = is_admin_or_super or request.user.has_perm('api.view_infrastructureincident')
+    can_view_all_incidents = is_admin_or_super or (can_view_db_incident and can_view_infra_incident)
 
     if not can_view_db_incident and not can_view_infra_incident:
         messages.error(request, 'You do not have permission to view incident records.')
@@ -2462,7 +2462,6 @@ def incident_list(request):
 
     can_add_incident = (
         is_admin_or_super or 
-        request.user.has_perm('api.add_incidentregister') or 
         (can_view_db_incident and request.user.has_perm('api.add_databaseincident')) or
         (can_view_infra_incident and request.user.has_perm('api.add_infrastructureincident'))
     )
@@ -2491,8 +2490,8 @@ def incident_list(request):
 @login_required
 def incident_create(request):
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_add_db = is_admin_or_super or request.user.has_perm('api.add_databaseincident') or request.user.has_perm('api.add_incidentregister')
-    can_add_infra = is_admin_or_super or request.user.has_perm('api.add_infrastructureincident') or request.user.has_perm('api.add_incidentregister')
+    can_add_db = is_admin_or_super or request.user.has_perm('api.add_databaseincident')
+    can_add_infra = is_admin_or_super or request.user.has_perm('api.add_infrastructureincident')
 
     if not can_add_db and not can_add_infra:
         messages.error(request, 'You do not have permission to create incident records.')
@@ -2537,8 +2536,8 @@ def incident_edit(request, pk):
     incident = get_object_or_404(IncidentRegister, pk=pk)
 
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databaseincident') or request.user.has_perm('api.view_incidentregister')
-    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructureincident') or request.user.has_perm('api.view_incidentregister')
+    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databaseincident')
+    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructureincident')
 
     if (incident.category == 'Database' and not can_view_db) or (incident.category == 'Infrastructure' and not can_view_infra):
         messages.error(request, 'You do not have permission to view or edit this incident.')
@@ -2548,7 +2547,6 @@ def incident_edit(request, pk):
         request.user.is_admin or 
         request.user.is_superuser or 
         request.user.is_staff or 
-        request.user.has_perm('api.change_incidentregister') or
         (incident.category == 'Database' and request.user.has_perm('api.change_databaseincident')) or
         (incident.category == 'Infrastructure' and request.user.has_perm('api.change_infrastructureincident'))
     )
@@ -2617,8 +2615,8 @@ def incident_reclassify_maintenance(request, pk):
         request.user.is_admin or 
         request.user.is_superuser or 
         request.user.is_staff or 
-        request.user.has_perm('api.change_incidentregister') or 
-        request.user.has_perm('api.add_maintenanceregister') or
+        (incident.category == 'Database' and (request.user.has_perm('api.change_databaseincident') or request.user.has_perm('api.add_databasemaintenance'))) or
+        (incident.category == 'Infrastructure' and (request.user.has_perm('api.change_infrastructureincident') or request.user.has_perm('api.add_infrastructuremaintenance'))) or
         (incident.created_by == request.user)
     )
     if not can_reclassify:
@@ -2694,8 +2692,8 @@ def incident_reclassify_unplanned(request, pk):
         request.user.is_admin or 
         request.user.is_superuser or 
         request.user.is_staff or 
-        request.user.has_perm('api.change_incidentregister') or 
-        request.user.has_perm('api.add_maintenanceregister') or
+        (incident.category == 'Database' and (request.user.has_perm('api.change_databaseincident') or request.user.has_perm('api.add_databasemaintenance'))) or
+        (incident.category == 'Infrastructure' and (request.user.has_perm('api.change_infrastructureincident') or request.user.has_perm('api.add_infrastructuremaintenance'))) or
         (incident.created_by == request.user)
     )
     if not can_reclassify:
@@ -2938,7 +2936,6 @@ def server_health_sync_prometheus(request):
     if not (
         request.user.is_admin
         or request.user.is_superuser
-        or request.user.has_perm('api.add_serverhealth')
         or request.user.has_perm('api.add_infrastructureserverhealth')
     ):
         messages.error(request, 'You do not have permission to sync Prometheus node metrics.')
@@ -6037,12 +6034,10 @@ def server_health_list(request):
     can_view_db_sh = (
         is_admin_or_super
         or request.user.has_perm('api.view_databaseserverhealth')
-        or request.user.has_perm('api.view_serverhealth')
     )
     can_view_infra_sh = (
         is_admin_or_super
         or request.user.has_perm('api.view_infrastructureserverhealth')
-        or request.user.has_perm('api.view_serverhealth')
     )
     if not can_view_db_sh and not can_view_infra_sh:
         messages.error(request, 'You do not have permission to view server health records.')
@@ -6302,7 +6297,6 @@ def server_health_list(request):
         'can_view_infra_sh': can_view_infra_sh,
         'can_add_sh': (
             is_admin_or_super
-            or request.user.has_perm('api.add_serverhealth')
             or request.user.has_perm('api.add_databaseserverhealth')
             or request.user.has_perm('api.add_infrastructureserverhealth')
         ),
@@ -6326,7 +6320,6 @@ def server_health_create(request):
     if not (
         request.user.is_admin
         or request.user.is_superuser
-        or request.user.has_perm('api.add_serverhealth')
         or request.user.has_perm('api.add_databaseserverhealth')
         or request.user.has_perm('api.add_infrastructureserverhealth')
     ):
@@ -6357,7 +6350,6 @@ def server_health_edit(request, pk):
         request.user.is_admin or 
         request.user.is_superuser or 
         request.user.is_staff or 
-        request.user.has_perm('api.change_serverhealth') or
         request.user.has_perm('api.change_databaseserverhealth') or
         request.user.has_perm('api.change_infrastructureserverhealth')
     )
@@ -6386,9 +6378,9 @@ def server_health_edit(request, pk):
 @login_required
 def maintenance_list(request):
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_view_db_maint = is_admin_or_super or request.user.has_perm('api.view_databasemaintenance') or request.user.has_perm('api.view_maintenanceregister')
-    can_view_infra_maint = is_admin_or_super or request.user.has_perm('api.view_infrastructuremaintenance') or request.user.has_perm('api.view_maintenanceregister')
-    can_view_all_maint = is_admin_or_super or (can_view_db_maint and can_view_infra_maint) or request.user.has_perm('api.view_maintenanceregister')
+    can_view_db_maint = is_admin_or_super or request.user.has_perm('api.view_databasemaintenance')
+    can_view_infra_maint = is_admin_or_super or request.user.has_perm('api.view_infrastructuremaintenance')
+    can_view_all_maint = is_admin_or_super or (can_view_db_maint and can_view_infra_maint)
 
     if not can_view_db_maint and not can_view_infra_maint:
         messages.error(request, 'You do not have permission to view maintenance records.')
@@ -6509,7 +6501,6 @@ def maintenance_list(request):
 
     can_add_maint = (
         is_admin_or_super or 
-        request.user.has_perm('api.add_maintenanceregister') or 
         (can_view_db_maint and request.user.has_perm('api.add_databasemaintenance')) or
         (can_view_infra_maint and request.user.has_perm('api.add_infrastructuremaintenance'))
     )
@@ -6536,8 +6527,8 @@ def maintenance_list(request):
 @login_required
 def maintenance_create(request):
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_add_db = is_admin_or_super or request.user.has_perm('api.add_databasemaintenance') or request.user.has_perm('api.add_maintenanceregister')
-    can_add_infra = is_admin_or_super or request.user.has_perm('api.add_infrastructuremaintenance') or request.user.has_perm('api.add_maintenanceregister')
+    can_add_db = is_admin_or_super or request.user.has_perm('api.add_databasemaintenance')
+    can_add_infra = is_admin_or_super or request.user.has_perm('api.add_infrastructuremaintenance')
 
     if not can_add_db and not can_add_infra:
         messages.error(request, 'You do not have permission to create maintenance records.')
@@ -6579,8 +6570,8 @@ def maintenance_edit(request, pk):
     maintenance = get_object_or_404(MaintenanceRegister, pk=pk)
 
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databasemaintenance') or request.user.has_perm('api.view_maintenanceregister')
-    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructuremaintenance') or request.user.has_perm('api.view_maintenanceregister')
+    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databasemaintenance')
+    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructuremaintenance')
 
     if (maintenance.category == 'Database' and not can_view_db) or (maintenance.category == 'Infrastructure' and not can_view_infra):
         messages.error(request, 'You do not have permission to view or edit this maintenance record.')
@@ -6590,7 +6581,6 @@ def maintenance_edit(request, pk):
         request.user.is_admin or 
         request.user.is_superuser or 
         request.user.is_staff or 
-        request.user.has_perm('api.change_maintenanceregister') or
         (maintenance.category == 'Database' and request.user.has_perm('api.change_databasemaintenance')) or
         (maintenance.category == 'Infrastructure' and request.user.has_perm('api.change_infrastructuremaintenance'))
     )
@@ -6670,7 +6660,7 @@ def _annotate_cumulative_growth(queryset):
 @login_required
 def capacity_list(request):
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_view_db_capacity = is_admin_or_super or request.user.has_perm('api.view_databasecapacity') or request.user.has_perm('api.view_capacityplanning')
+    can_view_db_capacity = is_admin_or_super or request.user.has_perm('api.view_databasecapacity')
     can_view_infra_capacity = is_admin_or_super or request.user.has_perm('api.view_infrastructurecapacity')
 
     if not can_view_db_capacity and not can_view_infra_capacity:
@@ -7054,7 +7044,7 @@ def capacity_list(request):
 @login_required
 def capacity_print(request):
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    if not (is_admin_or_super or request.user.has_perm('api.view_databasecapacity') or request.user.has_perm('api.view_capacityplanning')):
+    if not (is_admin_or_super or request.user.has_perm('api.view_databasecapacity')):
         messages.error(request, 'You do not have permission to print database capacity reports.')
         return redirect('capacity_list')
     queryset = CapacityPlanning.objects.all().order_by('-month', '-updated_at')
@@ -7174,7 +7164,7 @@ def capacity_print(request):
 @login_required
 def capacity_excel(request):
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    if not (is_admin_or_super or request.user.has_perm('api.view_databasecapacity') or request.user.has_perm('api.view_capacityplanning')):
+    if not (is_admin_or_super or request.user.has_perm('api.view_databasecapacity')):
         messages.error(request, 'You do not have permission to export database capacity records.')
         return redirect('capacity_list')
     
@@ -7663,7 +7653,6 @@ def capacity_create(request):
     if not (
         request.user.is_admin
         or request.user.is_superuser
-        or request.user.has_perm('api.add_capacityplanning')
         or request.user.has_perm('api.add_databasecapacity')
         or request.user.has_perm('api.add_infrastructurecapacity')
     ):
@@ -7722,7 +7711,6 @@ def capacity_edit(request, pk):
         request.user.is_admin or 
         request.user.is_superuser or 
         request.user.is_staff or 
-        request.user.has_perm('api.change_capacityplanning') or
         request.user.has_perm('api.change_databasecapacity') or
         request.user.has_perm('api.change_infrastructurecapacity')
     )
@@ -7767,8 +7755,8 @@ def incident_delete(request, pk):
     obj = get_object_or_404(IncidentRegister, pk=pk)
 
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databaseincident') or request.user.has_perm('api.view_incidentregister')
-    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructureincident') or request.user.has_perm('api.view_incidentregister')
+    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databaseincident')
+    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructureincident')
     if (obj.category == 'Database' and not can_view_db) or (obj.category == 'Infrastructure' and not can_view_infra):
         messages.error(request, 'You do not have permission to delete this incident.')
         return redirect(request.META.get('HTTP_REFERER', 'incident_list'))
@@ -7777,7 +7765,6 @@ def incident_delete(request, pk):
         request.user.is_admin or 
         request.user.is_superuser or 
         request.user.is_staff or 
-        request.user.has_perm('api.delete_incidentregister') or
         (obj.category == 'Database' and request.user.has_perm('api.delete_databaseincident')) or
         (obj.category == 'Infrastructure' and request.user.has_perm('api.delete_infrastructureincident'))
     )
@@ -7838,7 +7825,6 @@ def server_health_delete(request, pk):
     can_delete_always = (
         request.user.is_admin
         or request.user.is_superuser
-        or request.user.has_perm('api.delete_serverhealth')
         or request.user.has_perm('api.delete_databaseserverhealth')
         or request.user.has_perm('api.delete_infrastructureserverhealth')
     )
@@ -7859,8 +7845,8 @@ def maintenance_delete(request, pk):
     obj = get_object_or_404(MaintenanceRegister, pk=pk)
 
     is_admin_or_super = request.user.is_admin or request.user.is_superuser
-    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databasemaintenance') or request.user.has_perm('api.view_maintenanceregister')
-    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructuremaintenance') or request.user.has_perm('api.view_maintenanceregister')
+    can_view_db = is_admin_or_super or request.user.has_perm('api.view_databasemaintenance')
+    can_view_infra = is_admin_or_super or request.user.has_perm('api.view_infrastructuremaintenance')
     if (obj.category == 'Database' and not can_view_db) or (obj.category == 'Infrastructure' and not can_view_infra):
         messages.error(request, 'You do not have permission to delete this maintenance record.')
         return redirect(request.META.get('HTTP_REFERER', 'maintenance_list'))
@@ -7868,7 +7854,6 @@ def maintenance_delete(request, pk):
     can_delete_always = (
         request.user.is_admin
         or request.user.is_superuser
-        or request.user.has_perm('api.delete_maintenanceregister')
         or (obj.category == 'Database' and request.user.has_perm('api.delete_databasemaintenance'))
         or (obj.category == 'Infrastructure' and request.user.has_perm('api.delete_infrastructuremaintenance'))
     )
@@ -7891,7 +7876,6 @@ def capacity_delete(request, pk):
     can_delete_always = (
         request.user.is_admin
         or request.user.is_superuser
-        or request.user.has_perm('api.delete_capacityplanning')
         or request.user.has_perm('api.delete_databasecapacity')
         or request.user.has_perm('api.delete_infrastructurecapacity')
     )
@@ -8675,9 +8659,7 @@ def incident_staging_list(request):
     is_elevated = (
         request.user.is_superuser or
         request.user.is_staff or
-        getattr(request.user, 'is_admin', False) or
-        request.user.has_perm('api.view_incidentregister') or
-        request.user.has_perm('api.view_incidentstaging')
+        getattr(request.user, 'is_admin', False)
     )
     can_view_db_staging = (
         is_elevated or
@@ -8829,7 +8811,6 @@ def staging_promote_incident(request, pk):
         request.user.is_superuser or
         request.user.is_staff or
         getattr(request.user, 'is_admin', False) or
-        request.user.has_perm('api.add_incidentregister') or
         request.user.has_perm('api.add_databaseincident') or
         request.user.has_perm('api.add_infrastructureincident') or
         request.user.has_perm('api.change_databasestaging') or
@@ -8946,9 +8927,10 @@ def staging_promote_maintenance(request, pk):
         request.user.is_superuser or
         request.user.is_staff or
         getattr(request.user, 'is_admin', False) or
-        request.user.has_perm('api.add_maintenanceregister') or
         request.user.has_perm('api.add_databasemaintenance') or
+        request.user.has_perm('api.add_infrastructuremaintenance') or
         request.user.has_perm('api.change_databasestaging') or
+        request.user.has_perm('api.change_infrastructurestaging') or
         is_sysadmin
     )
     if not can_maint:
@@ -9028,8 +9010,6 @@ def staging_delete(request, pk):
         request.user.is_superuser or
         request.user.is_staff or
         getattr(request.user, 'is_admin', False) or
-        request.user.has_perm('api.delete_incidentregister') or
-        request.user.has_perm('api.delete_incidentstaging') or
         request.user.has_perm('api.delete_databasestaging') or
         request.user.has_perm('api.delete_infrastructurestaging') or
         is_sysadmin
@@ -9103,7 +9083,7 @@ class CustomLoginView(auth_views.LoginView):
         can_view_db = user.is_admin or user.is_superuser or user.has_perm('api.view_databasedashboard')
         can_view_infra = user.is_admin or user.is_superuser or user.has_perm('api.view_infrastructuredashboard')
         if not can_view_db and not can_view_infra:
-            if user.has_perm('api.view_serverhealth') or user.has_perm('api.view_infrastructureserverhealth') or user.has_perm('api.view_databaseserverhealth'):
+            if user.has_perm('api.view_infrastructureserverhealth') or user.has_perm('api.view_databaseserverhealth'):
                 return redirect('server_health_list')
             elif user.has_perm('api.view_infrastructureincident') or user.has_perm('api.view_databaseincident') or is_sysadmin_user(user):
                 return redirect('incident_list')

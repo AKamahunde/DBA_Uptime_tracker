@@ -6,9 +6,6 @@ User = get_user_model()
 
 SYSADMIN_PERMISSIONS = [
     # Server Health (Host nodes and guest VMs)
-    'view_serverhealth',
-    'add_serverhealth',
-    'change_serverhealth',
     'view_infrastructureserverhealth',
     'add_infrastructureserverhealth',
     'change_infrastructureserverhealth',
@@ -16,21 +13,15 @@ SYSADMIN_PERMISSIONS = [
     'view_infrastructureincident',
     'add_infrastructureincident',
     'change_infrastructureincident',
-    'change_incidentregister',
-    'view_incidentstaging',
-    'add_incidentstaging',
-    'change_incidentstaging',
     'view_infrastructurestaging',
     'change_infrastructurestaging',
     # Infrastructure Maintenance windows
     'view_infrastructuremaintenance',
     'add_infrastructuremaintenance',
     'change_infrastructuremaintenance',
-    'change_maintenanceregister',
     # Infrastructure Capacity records
     'view_infrastructurecapacity',
     'add_infrastructurecapacity',
-    'add_capacityplanning',
 ]
 
 EXCLUDED_DASHBOARD_PERMISSIONS = [

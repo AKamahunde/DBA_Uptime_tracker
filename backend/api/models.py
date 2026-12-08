@@ -120,7 +120,7 @@ class IncidentRegister(models.Model):
         db_table = 'incident_register'
         verbose_name = 'Incident Register'
         verbose_name_plural = 'Incident Registers'
-        default_permissions = ('add', 'change', 'delete', 'view')
+        default_permissions = ()
         permissions = [
             ('view_databaseincident', 'Can view Database Incidents'),
             ('view_infrastructureincident', 'Can view Infrastructure Incidents'),
@@ -277,6 +277,7 @@ class IncidentChangeLog(models.Model):
     class Meta:
         db_table = 'incident_change_log'
         ordering = ['-changed_at']
+        default_permissions = ()
 
     def __str__(self):
         return f"{self.incident.ticket} - {self.action} on {self.changed_at}"
@@ -662,7 +663,7 @@ class ServerHealth(models.Model):
         db_table = 'server_health'
         verbose_name = 'Server Health'
         verbose_name_plural = 'Server Health'
-        default_permissions = ('add', 'change', 'delete', 'view')
+        default_permissions = ()
         permissions = [
             ('view_databasedashboard', 'Can view Database Operations Dashboard'),
             ('view_infrastructuredashboard', 'Can view Node Infrastructure Dashboard'),
@@ -742,7 +743,7 @@ class MaintenanceRegister(models.Model):
         db_table = 'maintenance_register'
         verbose_name = 'Maintenance Register'
         verbose_name_plural = 'Maintenance Registers'
-        default_permissions = ('add', 'change', 'delete', 'view')
+        default_permissions = ()
         permissions = [
             ('view_databasemaintenance', 'Can view Database Maintenance'),
             ('view_infrastructuremaintenance', 'Can view Infrastructure Maintenance'),
@@ -770,6 +771,7 @@ class MaintenanceChangeLog(models.Model):
     class Meta:
         db_table = 'maintenance_change_log'
         ordering = ['-changed_at']
+        default_permissions = ()
 
     def __str__(self):
         return f"{self.maintenance.change_id} - {self.action} on {self.changed_at}"
@@ -867,7 +869,7 @@ class CapacityPlanning(models.Model):
         db_table = 'capacity_planning'
         verbose_name = 'Capacity Planning'
         verbose_name_plural = 'Capacity Planning'
-        default_permissions = ('add', 'change', 'delete', 'view')
+        default_permissions = ()
         permissions = [
             ('view_databasecapacity', 'Can view Database Capacity'),
             ('view_infrastructurecapacity', 'Can view Infrastructure Capacity'),
@@ -893,6 +895,7 @@ class CapacityChangeLog(models.Model):
     class Meta:
         db_table = 'capacity_change_log'
         ordering = ['-changed_at']
+        default_permissions = ()
 
     def __str__(self):
         return f"{self.capacity.database} ({self.capacity.month}) - {self.action} on {self.changed_at}"
@@ -1010,7 +1013,7 @@ class IncidentStaging(models.Model):
         db_table = 'incident_staging'
         verbose_name = 'Incident Staging'
         verbose_name_plural = 'Incident Staging Records'
-        default_permissions = ('add', 'change', 'delete', 'view')
+        default_permissions = ()
         permissions = [
             ('view_databasestaging', 'Can view Database Incident Staging'),
             ('view_infrastructurestaging', 'Can view Infrastructure Incident Staging'),

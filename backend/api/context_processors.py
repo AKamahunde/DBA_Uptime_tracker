@@ -18,8 +18,6 @@ def is_sysadmin_user(user):
     has_db = (
         user.has_perm('api.view_databasedashboard') or 
         user.has_perm('api.view_databasecapacity') or 
-        user.has_perm('api.view_incidentregister') or
-        user.has_perm('api.view_maintenanceregister') or
         user.has_perm('api.view_databaseincident') or
         user.has_perm('api.view_databasemaintenance')
     )

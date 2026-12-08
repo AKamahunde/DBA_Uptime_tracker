@@ -757,8 +757,8 @@
                 <div class="sb-group">
                     <div class="sb-section-title">Operations</div>
                     <nav class="sidebar-nav">
-                        {% if user.is_admin or user.is_superuser or perms.api.view_incidentregister or perms.api.view_databaseincident or perms.api.view_infrastructureincident %}
-                            {% if not perms.api.view_databaseincident and not perms.api.view_incidentregister and not user.is_admin and not user.is_superuser and perms.api.view_infrastructureincident %}
+                        {% if user.is_admin or user.is_superuser or perms.api.view_databaseincident or perms.api.view_infrastructureincident %}
+                            {% if not perms.api.view_databaseincident and not user.is_admin and not user.is_superuser and perms.api.view_infrastructureincident %}
                             <a href="{% url 'incident_list' %}?tab=infrastructure" class="sb-link">
                             {% else %}
                             <a href="{% url 'incident_list' %}" class="sb-link">
@@ -771,7 +771,7 @@
                         {% endif %}
 
                         {% if pending_staging_count > 0 %}
-                            {% if user.is_admin or user.is_superuser or perms.api.view_incidentregister or perms.api.view_incidentstaging or perms.api.view_databasestaging or perms.api.view_infrastructurestaging or perms.api.view_databaseincident or perms.api.view_infrastructureincident or is_sysadmin_user or perms.api.view_infrastructuredashboard %}
+                            {% if user.is_admin or user.is_superuser or perms.api.view_databasestaging or perms.api.view_infrastructurestaging or perms.api.view_databaseincident or perms.api.view_infrastructureincident or is_sysadmin_user or perms.api.view_infrastructuredashboard %}
                             <a href="{% url 'incident_staging_list' %}" class="sb-link">
                                 <span class="sb-link-left">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -783,8 +783,8 @@
                             {% endif %}
                         {% endif %}
 
-                        {% if user.is_admin or user.is_superuser or perms.api.view_maintenanceregister or perms.api.view_databasemaintenance or perms.api.view_infrastructuremaintenance %}
-                            {% if not perms.api.view_databasemaintenance and not perms.api.view_maintenanceregister and not user.is_admin and not user.is_superuser and perms.api.view_infrastructuremaintenance %}
+                        {% if user.is_admin or user.is_superuser or perms.api.view_databasemaintenance or perms.api.view_infrastructuremaintenance %}
+                            {% if not perms.api.view_databasemaintenance and not user.is_admin and not user.is_superuser and perms.api.view_infrastructuremaintenance %}
                             <a href="{% url 'maintenance_list' %}?tab=infrastructure" class="sb-link">
                             {% else %}
                             <a href="{% url 'maintenance_list' %}" class="sb-link">
@@ -819,7 +819,7 @@
                         </a>
                         {% endif %}
 
-                        {% if user.is_admin or user.is_superuser or perms.api.view_serverhealth or perms.api.view_databaseserverhealth or perms.api.view_infrastructureserverhealth %}
+                        {% if user.is_admin or user.is_superuser or perms.api.view_databaseserverhealth or perms.api.view_infrastructureserverhealth %}
                         <a href="{% url 'server_health_list' %}" class="sb-link">
                             <span class="sb-link-left">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -828,8 +828,8 @@
                         </a>
                         {% endif %}
 
-                        {% if user.is_admin or user.is_superuser or perms.api.view_capacityplanning or perms.api.view_databasecapacity or perms.api.view_infrastructurecapacity %}
-                            {% if not perms.api.view_databasecapacity and not perms.api.view_capacityplanning and not user.is_admin and not user.is_superuser and perms.api.view_infrastructurecapacity %}
+                        {% if user.is_admin or user.is_superuser or perms.api.view_databasecapacity or perms.api.view_infrastructurecapacity %}
+                            {% if not perms.api.view_databasecapacity and not user.is_admin and not user.is_superuser and perms.api.view_infrastructurecapacity %}
                             <a href="{% url 'capacity_list' %}?tab=infrastructure" class="sb-link">
                             {% else %}
                             <a href="{% url 'capacity_list' %}" class="sb-link">
