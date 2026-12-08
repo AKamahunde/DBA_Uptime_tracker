@@ -51,7 +51,24 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         group_name = 'System Administration'
-        group, created = Group.objects.get_or_create(name=group_name)
+        # Merge legacy typo group ('System Adminstration') if present so duplicates never accumulate
+        typo_group = Group.objects.filter(name='System Adminstration').first()
+        group = Group.objects.filter(name=group_name).first()
+        created = False
+        if typo_group and not group:
+            typo_group.name = group_name
+            typo_group.save(update_fields=['name'])
+            group = typo_group
+            self.stdout.write(self.style.SUCCESS(f"Renamed existing group 'System Adminstration' -> '{group_name}'."))
+        elif typo_group and group:
+            for member in typo_group.user_set.all():
+                group.user_set.add(member)
+            typo_group.delete()
+            self.stdout.write(self.style.SUCCESS(f"Merged duplicate 'System Adminstration' members into '{group_name}'."))
+        elif not group:
+            group = Group.objects.create(name=group_name)
+            created = True
+
         action_verb = "Created" if created else "Found existing"
         self.stdout.write(self.style.SUCCESS(f"{action_verb} group '{group_name}'."))
 
