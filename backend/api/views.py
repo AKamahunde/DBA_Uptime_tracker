@@ -3428,6 +3428,28 @@ def _get_guest_vm_fleet_summary(selected_node='All Nodes', target_month_dt=None,
         if disk_us == 0.0 and disk_sz > 0 and disk_pct > 0:
             disk_us = round(disk_sz * disk_pct / 100.0, 2)
 
+        # Enrich hypervisor-only VM rows with inside-OS disk usage from matching DB/OS agents
+        agent_disk_rec = None
+        if disk_us == 0.0 and disk_pct == 0.0:
+            agent_srv_q = None
+            if s_low == 'nickledb':
+                agent_srv_q = Q(server__iexact='nickledbnew')
+            elif s_low == 'odkx':
+                agent_srv_q = Q(server__icontains='ccis-vm')
+            if agent_srv_q is not None:
+                agent_disk_rec = (
+                    ServerHealth.objects.filter(agent_srv_q, entered_by='Script', date__lt=next_month)
+                    .filter(Q(disk_3_used_gb__gt=0) | Q(disk_percent__gt=0))
+                    .order_by('-date', '-updated_at', '-id')
+                    .first()
+                )
+                if agent_disk_rec:
+                    disk_pct = float(agent_disk_rec.disk_3_percent or agent_disk_rec.disk_percent or 0.0)
+                    disk_sz = float(agent_disk_rec.disk_3_size_gb or disk_sz or 0.0)
+                    disk_us = float(agent_disk_rec.disk_3_used_gb or (disk_sz * disk_pct / 100.0 if disk_sz > 0 else 0.0))
+                    if disk_us == 0.0 and disk_sz > 0 and disk_pct > 0:
+                        disk_us = round(disk_sz * disk_pct / 100.0, 2)
+
         is_container = 'ccisprod_db' in s_low or 'container' in (d_rec.hosted_systems or '').lower()
         is_ccis_vm = 'ccis-vm' in s_low or 'ccisuganda' in s_low
 
