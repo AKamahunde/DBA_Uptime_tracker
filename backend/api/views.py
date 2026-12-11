@@ -5721,6 +5721,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
         'is_cluster_drilldown': is_cluster_drilldown,
         'scoped_node_detail': scoped_node_detail,
         'guest_vms_summary': guest_vms_summary,
+        'guest_vms_json': json.dumps(guest_vms_summary, default=str),
         'top_guest_vms': top_guest_vms,
         'top_vms_ram': top_vms_ram,
         'top_vms_cpu': top_vms_cpu,

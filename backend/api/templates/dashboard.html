@@ -1282,6 +1282,9 @@
                 <tbody>
                     {% for vm in guest_vms_summary %}
                     <tr class="infra-vm-row"
+                        onclick="openVmModal('{{ vm.vm_key|escapejs }}');"
+                        style="cursor: pointer;"
+                        title="Click for VM details &amp; history"
                         data-search="{{ vm.display_name|lower }} {{ vm.vmid|default:''|lower }} {{ vm.host_node|lower }} {{ vm.cluster|lower }} {{ vm.role|lower }} {{ vm.status|lower }}"
                         data-status="{{ vm.status|lower }}"
                         data-name="{{ vm.display_name|lower }}"
@@ -1528,6 +1531,55 @@
 </div>
 {% endif %}
 
+<!-- Single-VM Detail Modal -->
+{% if can_view_infra_dashboard %}
+<div id="vmDetailModal" onclick="if (event.target === this) closeVmModal();" style="display: none; position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.58); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 10000; align-items: center; justify-content: center; padding: 1.5rem;">
+    <div style="background-color: #ffffff; border-radius: 24px; box-shadow: 0 25px 50px -12px rgba(0, 32, 91, 0.25); max-width: 600px; width: 100%; overflow: hidden; display: flex; flex-direction: column; animation: modalSlideUp 0.2s ease-out;">
+        <div style="background: linear-gradient(135deg, #00205B 0%, #0d3882 100%); padding: 1.2rem 1.45rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem;">
+                    <span id="vmModalStatus" class="status-pill pill-green" style="font-size: 0.68rem;">Healthy</span>
+                    <span id="vmModalMeta" style="font-size: 0.74rem; color: rgba(255,255,255,0.82); font-weight: 600;"></span>
+                </div>
+                <h3 id="vmModalTitle" style="margin: 0; color: #ffffff; font-size: 1.08rem; font-weight: 700;">Virtual Machine</h3>
+                <div id="vmModalSubtitle" style="font-size: 0.76rem; color: rgba(255,255,255,0.78); margin-top: 0.2rem;"></div>
+            </div>
+            <button type="button" onclick="closeVmModal()" aria-label="Close" style="background: rgba(255, 255, 255, 0.16); border: none; color: #ffffff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; flex-shrink: 0;">&times;</button>
+        </div>
+        <div style="padding: 1.3rem 1.45rem; display: flex; flex-direction: column; gap: 0.95rem;">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Uptime SLA</div>
+                    <div id="vmModalUptime" class="tabular-nums" style="font-size: 1.2rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">—</div>
+                    <div id="vmModalOutage" style="font-size: 0.72rem; color: #64748b; margin-top: 0.15rem;"></div>
+                </div>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">CPU Utilization</div>
+                    <div id="vmModalCpu" class="tabular-nums" style="font-size: 1.2rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">—</div>
+                    <div id="vmModalCores" style="font-size: 0.72rem; color: #64748b; margin-top: 0.15rem;"></div>
+                </div>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">Memory (RAM)</div>
+                    <div id="vmModalRam" class="tabular-nums" style="font-size: 1.2rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">—</div>
+                    <div id="vmModalRamDetail" style="font-size: 0.72rem; color: #64748b; margin-top: 0.15rem;"></div>
+                </div>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.85rem 1rem;">
+                    <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">OS Disk</div>
+                    <div id="vmModalDisk" class="tabular-nums" style="font-size: 1.2rem; font-weight: 800; color: #00205B; margin-top: 0.2rem;">—</div>
+                    <div id="vmModalDiskDetail" style="font-size: 0.72rem; color: #64748b; margin-top: 0.15rem;"></div>
+                </div>
+            </div>
+            <div id="vmModalExtra" style="background: rgba(0, 32, 91, 0.04); border-left: 3px solid #00205B; border-radius: 10px; padding: 0.75rem 0.95rem; font-size: 0.78rem; color: #334155; line-height: 1.5;"></div>
+            <div style="display: flex; align-items: center; justify-content: flex-end; border-top: 1px solid #f1f5f9; padding-top: 0.95rem; gap: 0.55rem; flex-wrap: wrap;">
+                <a id="vmModalHealthLink" href="{% url 'server_health_list' %}?tab=vms" class="btn" style="background: #00205B; color: #ffffff; font-size: 0.78rem;">Server Health History</a>
+                <a id="vmModalIncLink" href="{% url 'incident_list' %}?tab=infrastructure" class="btn" style="background: rgba(112, 179, 0, 0.14); color: #3f6e00; font-size: 0.78rem;">View Incidents</a>
+                <button type="button" onclick="closeVmModal()" class="btn" style="background: #f1f5f9; color: #475569; font-size: 0.78rem;">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Shared Alert Detail Modal (Databases & Node Infrastructure) -->
 {% if can_view_db_dashboard or can_view_infra_dashboard %}
 <div id="infraAlertModal" style="display: none; position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.58); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 10000; align-items: center; justify-content: center; padding: 1.5rem;">
@@ -1561,6 +1613,7 @@
     const NODE_SERIES = {{ node_trend_series_json|default:"{}"|safe }};
     const DB_ALERTS = {{ db_attention_json|default:"[]"|safe }};
     const NODE_ALERTS = {{ node_attention_json|default:"[]"|safe }};
+    const GUEST_VMS_DATA = {{ guest_vms_json|default:"[]"|safe }};
     const CURRENT_DB_SCOPE = "{{ selected_db|default:'All Databases'|escapejs }}";
     const CURRENT_NODE_SCOPE = "{{ selected_node|default:'All Nodes'|escapejs }}";
     const BACKUP_LIST_URL = "{% url 'backup_list' %}";
@@ -2182,6 +2235,76 @@
         } catch (e) {}
         window.location.reload();
     }
+
+    function openVmModal(vmKey) {
+        const vm = (GUEST_VMS_DATA || []).find(v => v.vm_key === vmKey);
+        const modal = document.getElementById('vmDetailModal');
+        if (!vm || !modal) return;
+
+        document.getElementById('vmModalTitle').textContent = vm.display_name || vm.vm_key;
+        const metaParts = [];
+        if (vm.vmid && vm.vmid !== 'N/A (OLKVM)') metaParts.push(vm.vmid);
+        if (vm.ip_address) metaParts.push(vm.ip_address);
+        document.getElementById('vmModalMeta').textContent = metaParts.join(' · ') || vm.cluster || '';
+        document.getElementById('vmModalSubtitle').textContent = `${vm.host_node || '—'} · ${vm.cluster || '—'} · ${vm.role || 'Guest VM'}`;
+
+        const stEl = document.getElementById('vmModalStatus');
+        const stLow = (vm.status || 'Healthy').toLowerCase();
+        stEl.className = 'status-pill ' + (
+            stLow === 'healthy' ? 'pill-green' :
+            (stLow === 'critical' || stLow === 'outage' || stLow === 'below sla') ? 'pill-red' :
+            stLow === 'powered off' ? 'pill-slate' : 'pill-amber'
+        );
+        stEl.textContent = vm.status || 'Healthy';
+
+        document.getElementById('vmModalUptime').textContent = vm.uptime_str || '—';
+        document.getElementById('vmModalOutage').textContent =
+            (vm.unplanned_down_hrs > 0 ? `${vm.unplanned_down_hrs}h unplanned downtime` : 'No unplanned downtime') +
+            ` · ${vm.incident_count || 0} incident(s)`;
+
+        document.getElementById('vmModalCpu').textContent = `${vm.cpu_percent ?? 0}%`;
+        document.getElementById('vmModalCores').textContent = `${vm.logical_cpus || 0} vCPU core(s)`;
+
+        document.getElementById('vmModalRam').textContent = `${vm.memory_percent ?? 0}%`;
+        document.getElementById('vmModalRamDetail').textContent = vm.memory_total_gb > 0
+            ? `${vm.memory_used_gb} / ${vm.memory_total_gb} GB`
+            : 'No RAM telemetry';
+
+        if (vm.disk_used_gb > 0 || vm.disk_percent > 0) {
+            document.getElementById('vmModalDisk').textContent = `${vm.disk_percent}%`;
+            document.getElementById('vmModalDiskDetail').textContent = vm.disk_size_gb > 0
+                ? `${vm.disk_used_gb} / ${vm.disk_size_gb} GB`
+                : 'OS disk usage';
+        } else if (vm.disk_size_gb > 0) {
+            document.getElementById('vmModalDisk').textContent = `${vm.disk_size_gb} GB`;
+            document.getElementById('vmModalDiskDetail').textContent = 'Provisioned (no OS usage metric)';
+        } else {
+            document.getElementById('vmModalDisk').textContent = '—';
+            document.getElementById('vmModalDiskDetail').textContent = 'No disk telemetry';
+        }
+
+        const extraBits = [];
+        extraBits.push(`<strong>Telemetry Source:</strong> ${vm.entered_by || 'System'}`);
+        if (vm.last_date) extraBits.push(`<strong>Last Synced:</strong> ${vm.last_date}`);
+        if (vm.database && vm.database !== 'Infrastructure') extraBits.push(`<strong>Workload DB:</strong> ${vm.database}`);
+        if (vm.max_connections > 0) extraBits.push(`<strong>DB Connections:</strong> ${vm.connections} / ${vm.max_connections} (${vm.conn_util_pct}%)`);
+        document.getElementById('vmModalExtra').innerHTML = extraBits.join(' &nbsp;|&nbsp; ');
+
+        const vmFilter = encodeURIComponent(vm.short_name || vm.vm_key || vm.display_name);
+        document.getElementById('vmModalHealthLink').href = `{% url 'server_health_list' %}?tab=vms&vm=${vmFilter}`;
+        document.getElementById('vmModalIncLink').href = `{% url 'incident_list' %}?tab=infrastructure`;
+
+        modal.style.display = 'flex';
+    }
+
+    function closeVmModal() {
+        const modal = document.getElementById('vmDetailModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeVmModal();
+    });
 
     function restoreUiStateAfterRefresh() {
         let saved = null;
