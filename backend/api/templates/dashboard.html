@@ -2244,7 +2244,7 @@
         document.getElementById('vmModalTitle').textContent = vm.display_name || vm.vm_key;
         const metaParts = [];
         if (vm.vmid && vm.vmid !== 'N/A (OLKVM)') metaParts.push(vm.vmid);
-        if (vm.ip_address) metaParts.push(vm.ip_address);
+        if (vm.ip_address && vm.ip_address !== 'DHCP / Static') metaParts.push(vm.ip_address);
         document.getElementById('vmModalMeta').textContent = metaParts.join(' · ') || vm.cluster || '';
         document.getElementById('vmModalSubtitle').textContent = `${vm.host_node || '—'} · ${vm.cluster || '—'} · ${vm.role || 'Guest VM'}`;
 
