@@ -611,7 +611,7 @@ class ServerHealth(models.Model):
             txt = txt.replace('infra', 'nmsinfra')
         if 'ebs' in txt and 'nmsebs' not in txt:
             txt = txt.replace('ebs', 'nmsebs')
-        txt = re.sub(r'\(\s*\)', '', txt).strip(' -()')
+        txt = re.sub(r'\(\s*\)', '', txt).strip(' -')
         return txt or self.database
 
     @staticmethod

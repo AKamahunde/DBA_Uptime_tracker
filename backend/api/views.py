@@ -4188,7 +4188,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 clean_hosted = clean_hosted.replace('infra', 'nmsinfra')
             if 'ebs' in clean_hosted and 'nmsebs' not in clean_hosted:
                 clean_hosted = clean_hosted.replace('ebs', 'nmsebs')
-            clean_hosted = re.sub(r'\(\s*\)', '', clean_hosted).strip(' -()') or nd['hosted_systems']
+            clean_hosted = re.sub(r'\(\s*\)', '', clean_hosted).strip(' -') or nd['hosted_systems']
 
             srv_clean = latest_rec.server or nd['display_name']
             if srv_clean.startswith('infra'):
