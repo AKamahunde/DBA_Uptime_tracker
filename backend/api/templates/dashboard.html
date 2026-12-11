@@ -1572,7 +1572,6 @@
             <div id="vmModalExtra" style="background: rgba(0, 32, 91, 0.04); border-left: 3px solid #00205B; border-radius: 10px; padding: 0.75rem 0.95rem; font-size: 0.78rem; color: #334155; line-height: 1.5;"></div>
             <div style="display: flex; align-items: center; justify-content: flex-end; border-top: 1px solid #f1f5f9; padding-top: 0.95rem; gap: 0.55rem; flex-wrap: wrap;">
                 <a id="vmModalHealthLink" href="{% url 'server_health_list' %}?tab=vms" class="btn" style="background: #00205B; color: #ffffff; font-size: 0.78rem;">Server Health History</a>
-                <a id="vmModalIncLink" href="{% url 'incident_list' %}?tab=infrastructure" class="btn" style="background: rgba(112, 179, 0, 0.14); color: #3f6e00; font-size: 0.78rem;">View Incidents</a>
                 <button type="button" onclick="closeVmModal()" class="btn" style="background: #f1f5f9; color: #475569; font-size: 0.78rem;">Close</button>
             </div>
         </div>
@@ -2292,7 +2291,6 @@
 
         const vmFilter = encodeURIComponent(vm.short_name || vm.vm_key || vm.display_name);
         document.getElementById('vmModalHealthLink').href = `{% url 'server_health_list' %}?tab=vms&vm=${vmFilter}`;
-        document.getElementById('vmModalIncLink').href = `{% url 'incident_list' %}?tab=infrastructure`;
 
         modal.style.display = 'flex';
     }
