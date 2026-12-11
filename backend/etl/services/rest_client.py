@@ -354,7 +354,12 @@ def fetch_olkvm_node_from_prometheus(node_cfg, prometheus_url=None):
     # 3 Disk Tiers
     disks = _classify_olkvm_3_disks(instance, prometheus_url=prometheus_url)
     d1, d2, d3 = disks[0], disks[1], disks[2]
-    max_disk_pct = round(max(d1['percent'], d2['percent'], d3['percent']), 2)
+    # External NFS backup appliance (/nmsddbkp) must not drive OLKVM host disk utilization/status
+    local_pcts = [
+        d['percent'] for d in (d1, d2, d3)
+        if 'nfs backup' not in (d.get('type') or '').lower() and 'nmsddbkp' not in (d.get('type') or '').lower()
+    ]
+    max_disk_pct = round(max(local_pcts) if local_pcts else max(d2['percent'], d3['percent']), 2)
 
     # Status calculation
     if not is_up or cpu_pct >= 90 or memory_pct >= 90 or max_disk_pct >= 90 or uptime_pct < 95:

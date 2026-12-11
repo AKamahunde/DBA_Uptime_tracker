@@ -614,13 +614,20 @@ class ServerHealth(models.Model):
         txt = re.sub(r'\(\s*\)', '', txt).strip(' -()')
         return txt or self.database
 
+    @staticmethod
+    def _is_external_nfs_backup(disk_type):
+        low = (disk_type or '').lower()
+        return 'nmsddbkp' in low or 'nfs backup' in low
+
     @property
     def total_disk_capacity_gb(self):
-        return round(float(self.disk_1_size_gb or 0) + float(self.disk_2_size_gb or 0) + float(self.disk_3_size_gb or 0), 2)
+        d1 = 0.0 if self._is_external_nfs_backup(self.disk_1_type) else float(self.disk_1_size_gb or 0)
+        return round(d1 + float(self.disk_2_size_gb or 0) + float(self.disk_3_size_gb or 0), 2)
 
     @property
     def total_disk_used_gb(self):
-        return round(float(self.disk_1_used_gb or 0) + float(self.disk_2_used_gb or 0) + float(self.disk_3_used_gb or 0), 2)
+        d1 = 0.0 if self._is_external_nfs_backup(self.disk_1_type) else float(self.disk_1_used_gb or 0)
+        return round(d1 + float(self.disk_2_used_gb or 0) + float(self.disk_3_used_gb or 0), 2)
 
     @property
     def total_disk_free_gb(self):

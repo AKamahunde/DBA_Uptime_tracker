@@ -4138,14 +4138,23 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
                 },
             ]
 
-            tot_cap = round(sum(d['size_gb'] for d in disks), 2)
-            tot_used = round(sum(d['used_gb'] for d in disks), 2)
+            exclude_shared_from_total = (nd['node_name'] == 'OLKVM')
+            counted_disks = [d for d in disks if not (exclude_shared_from_total and d['is_shared'])]
+            tot_cap = round(sum(d['size_gb'] for d in counted_disks), 2)
+            tot_used = round(sum(d['used_gb'] for d in counted_disks), 2)
             tot_free = round(max(0.0, tot_cap - tot_used), 2)
             local_cap = round(sum(d['size_gb'] for d in disks if not d['is_shared']), 2)
             local_used = round(sum(d['used_gb'] for d in disks if not d['is_shared']), 2)
             local_free = round(max(0.0, local_cap - local_used), 2)
             local_util_pct = round((local_used / local_cap) * 100.0, 2) if local_cap > 0 else 0.0
-            peak_disk = round(max([float(latest_rec.disk_percent or 0.0)] + [d['percent'] for d in disks]), 2)
+            peak_disk = round(
+                max(
+                    ([float(latest_rec.disk_percent or 0.0)] if not exclude_shared_from_total else [])
+                    + [d['percent'] for d in counted_disks],
+                    default=0.0,
+                ),
+                2,
+            )
 
             node_runway = _calculate_runway(local_free, local_delta_gb, local_util_pct)
 
@@ -4423,7 +4432,7 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             'memory_percent': olkvm_mem_pct,
             'memory_total_gb': olkvm_mem_tot,
             'memory_used_gb': olkvm_mem_used,
-            'disk_percent': max(w['disk_percent'] for w in olkvm_workloads),
+            'disk_percent': max(max((d['percent'] for d in w['disks'] if not d.get('is_shared')), default=0.0) for w in olkvm_workloads),
             'storage_growth_gb': olkvm_storage_growth,
             'storage_growth_pct': round((olkvm_storage_growth / olkvm_local_used * 100.0), 2) if (olkvm_storage_growth is not None and olkvm_local_used > 0) else None,
             'delta_24h_gb': olkvm_delta_24h,
@@ -4435,14 +4444,14 @@ def _build_node_dashboard_context(selected_node='All Nodes', reporting_month=Non
             'disk_1': olkvm_disks[0],
             'disk_2': olkvm_disks[1],
             'disk_3': olkvm_disks[2] if len(olkvm_disks) > 2 else olkvm_disks[1],
-            'total_disk_capacity_gb': round(infra_w['disk_1']['size_gb'] + olkvm_local_cap, 2),
-            'total_disk_used_gb': round(infra_w['disk_1']['used_gb'] + olkvm_local_used, 2),
-            'total_disk_free_gb': round(infra_w['disk_1']['free_gb'] + olkvm_local_free, 2),
+            'total_disk_capacity_gb': olkvm_local_cap,
+            'total_disk_used_gb': olkvm_local_used,
+            'total_disk_free_gb': olkvm_local_free,
             'local_disk_capacity_gb': olkvm_local_cap,
             'local_disk_used_gb': olkvm_local_used,
             'local_disk_free_gb': olkvm_local_free,
             'local_disk_util_pct': olkvm_local_pct,
-            'total_disk_used_pct': round(((infra_w['disk_1']['used_gb'] + olkvm_local_used) / (infra_w['disk_1']['size_gb'] + olkvm_local_cap) * 100.0), 1) if (infra_w['disk_1']['size_gb'] + olkvm_local_cap) > 0 else olkvm_local_pct,
+            'total_disk_used_pct': olkvm_local_pct,
             'connections': sum(w['connections'] for w in olkvm_workloads),
             'threads': sum(w['threads'] for w in olkvm_workloads),
             'slow_queries': sum(w['slow_queries'] for w in olkvm_workloads),
