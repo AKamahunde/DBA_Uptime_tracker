@@ -168,28 +168,29 @@
         .mini-kpi-grid { grid-template-columns: 1fr; }
     }
 
-    /* Status & Trend Pills */
+    /* Status & Trend Text Labels (plain colored text, no pill backgrounds) */
     .status-pill {
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
-        padding: 0.22rem 0.65rem;
-        border-radius: 9999px;
-        font-size: 0.72rem;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+        font-size: 0.74rem;
         font-weight: 700;
         white-space: nowrap;
     }
-    .pill-green { background: rgba(112, 179, 0, 0.14); color: #3f6e00; }
-    .pill-amber { background: rgba(242, 169, 0, 0.18); color: #925800; }
-    .pill-red   { background: #fef2f2; color: #b91c1c; }
-    .pill-navy  { background: rgba(0, 32, 91, 0.08); color: #00205B; }
-    .pill-slate { background: #f1f5f9; color: #64748b; }
-    .bento-table .status-pill {
-        background: transparent !important;
-        padding: 0 !important;
-        border-radius: 0 !important;
-        font-weight: 700;
+    .status-pill.sync-pill-btn {
+        padding: 0.38rem 0.8rem;
+        border-radius: 9999px;
     }
+    .pill-green { background: transparent; color: #3f6e00; }
+    .pill-amber { background: transparent; color: #925800; }
+    .pill-red   { background: transparent; color: #b91c1c; }
+    .pill-navy  { background: transparent; color: #00205B; }
+    .pill-slate { background: transparent; color: #64748b; }
+    .status-pill.sync-pill-btn.pill-amber { background: rgba(242, 169, 0, 0.18); }
+    .status-pill.sync-pill-btn.pill-slate { background: #ffffff; }
 
     .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
     .dot-green { background: #70B300; }
