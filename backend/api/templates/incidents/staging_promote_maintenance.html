@@ -72,7 +72,11 @@
         {% endif %}
 
         {% if is_infra %}
+            <input type="hidden" name="category" value="Infrastructure">
             <input type="hidden" name="database" value="Infrastructure">
+        {% else %}
+            <input type="hidden" name="category" value="Database">
+            <input type="hidden" name="database" value="{{ staging_item.database }}">
         {% endif %}
 
         <div class="form-group">

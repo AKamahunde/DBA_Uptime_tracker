@@ -8983,7 +8983,10 @@ def staging_promote_maintenance(request, pk):
         return redirect('incident_staging_list')
     
     if request.method == 'POST':
-        form = MaintenanceRegisterForm(request.POST)
+        post_data = request.POST.copy()
+        post_data.setdefault('category', 'Infrastructure' if is_infra else 'Database')
+        post_data.setdefault('database', 'Infrastructure' if is_infra else staging_item.database)
+        form = MaintenanceRegisterForm(post_data)
         if form.is_valid():
             maintenance = form.save(commit=False)
             maintenance.created_by = request.user
