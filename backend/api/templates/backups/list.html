@@ -199,19 +199,39 @@
 
                     <!-- Outcome -->
                     <td style="padding: 0.65rem 0.75rem; vertical-align: middle; text-align: center;">
+                        {% if backup.outcome == 'Failed' or backup.failure_reason %}
+                        <div onclick="openBackupErrorModal(this)"
+                             style="display: flex; flex-direction: column; align-items: center; gap: 0.15rem; cursor: pointer;"
+                             title="Click to inspect full failure details"
+                             data-database="{{ backup.database }}{% if backup.database_instance %} ({{ backup.database_instance }}){% endif %}"
+                             data-type="{{ backup.record_type }} — {{ backup.backup_type }}{% if backup.compression %} (Compressed){% endif %}"
+                             data-date="{{ backup.date|date:'d M Y' }} {{ backup.start|date:'H:i' }}{% if backup.end %} - {{ backup.end|date:'H:i' }}{% endif %}"
+                             data-duration="{{ backup.duration_mins }} min"
+                             data-file="{{ backup.backup_used|default:'—' }}"
+                             data-location="{{ backup.location|default:'—' }}"
+                             data-outcome="{{ backup.outcome }}"
+                             data-reason="{{ backup.failure_reason|default:'No detailed error message was recorded by the agent.' }}"
+                             data-comments="{{ backup.comments|default:'' }}">
+                            <span style="display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; width: 65px; text-align: center; background: #fce8e6; color: #c5221f;">
+                                {{ backup.outcome }}
+                            </span>
+                            {% if backup.failure_reason %}
+                                <div style="font-size: 0.7rem; color: #c5221f; font-weight: 500; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline dotted;">
+                                    {{ backup.failure_reason }}
+                                </div>
+                            {% else %}
+                                <div style="font-size: 0.66rem; color: #64748b; text-decoration: underline dotted;">View details</div>
+                            {% endif %}
+                        </div>
+                        {% else %}
                         <div style="display: flex; flex-direction: column; align-items: center; gap: 0.15rem;">
                             <span style="display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; width: 65px; text-align: center;
                                         {% if backup.outcome == 'Success' %}background: #e6f4ea; color: #137333;
-                                        {% elif backup.outcome == 'Failed' %}background: #fce8e6; color: #c5221f;
                                         {% else %}background: #fef7e0; color: #b06000;{% endif %}">
                                 {{ backup.outcome }}
                             </span>
-                            {% if backup.outcome == 'Failed' and backup.failure_reason %}
-                                <div style="font-size: 0.7rem; color: #c5221f; font-weight: 500; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ backup.failure_reason }}">
-                                    {{ backup.failure_reason }}
-                                </div>
-                            {% endif %}
                         </div>
+                        {% endif %}
                     </td>
 
                     <!-- Verified -->
@@ -279,7 +299,83 @@
     {% endif %}
 </div>
 
+<!-- Backup Failure Detail Modal -->
+<div id="backupErrorModal" onclick="if (event.target === this) closeBackupErrorModal();" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 10000; align-items: center; justify-content: center; padding: 1.5rem;">
+    <div style="background: #ffffff; border-radius: 18px; box-shadow: 0 25px 50px -12px rgba(0, 32, 91, 0.28); max-width: 640px; width: 100%; overflow: hidden; display: flex; flex-direction: column;">
+        <div style="background: linear-gradient(135deg, #991b1b 0%, #c5221f 100%); padding: 1.1rem 1.4rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <span id="bkErrOutcome" style="background: rgba(255,255,255,0.2); color: #ffffff; padding: 0.12rem 0.5rem; border-radius: 4px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;">FAILED</span>
+                    <span id="bkErrDate" style="font-size: 0.76rem; color: rgba(255,255,255,0.88); font-weight: 500;"></span>
+                </div>
+                <h3 id="bkErrTitle" style="margin: 0; color: #ffffff; font-size: 1.05rem; font-weight: 700;">Backup Failure Details</h3>
+                <div id="bkErrSubtitle" style="font-size: 0.76rem; color: rgba(255,255,255,0.82); margin-top: 0.15rem;"></div>
+            </div>
+            <button type="button" onclick="closeBackupErrorModal()" aria-label="Close" style="background: rgba(255,255,255,0.18); border: none; color: #ffffff; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 1.15rem; flex-shrink: 0;">&times;</button>
+        </div>
+        <div style="padding: 1.25rem 1.4rem; display: flex; flex-direction: column; gap: 0.9rem;">
+            <div>
+                <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #991b1b; margin-bottom: 0.35rem;">Error Cause / Failure Reason</div>
+                <pre id="bkErrReason" style="margin: 0; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 0.85rem 1rem; color: #7f1d1d; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto;"></pre>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.8rem 0.95rem; font-size: 0.78rem;">
+                <div><span style="color: #64748b; font-weight: 600;">Duration:</span> <strong id="bkErrDuration" style="color: #0f172a;">—</strong></div>
+                <div><span style="color: #64748b; font-weight: 600;">Reference:</span> <span id="bkErrFile" style="color: #0f172a; font-family: monospace; word-break: break-all;">—</span></div>
+                <div style="grid-column: 1 / -1;"><span style="color: #64748b; font-weight: 600;">Location:</span> <span id="bkErrLocation" style="color: #0f172a; font-family: monospace; word-break: break-all;">—</span></div>
+                <div id="bkErrCommentsWrap" style="grid-column: 1 / -1; display: none;"><span style="color: #64748b; font-weight: 600;">Comments:</span> <span id="bkErrComments" style="color: #334155;"></span></div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.55rem; border-top: 1px solid #f1f5f9; padding-top: 0.85rem;">
+                <button type="button" id="bkErrCopyBtn" onclick="copyBackupErrorReason()" class="btn btn-secondary" style="padding: 0.42rem 0.9rem; font-size: 0.8rem;">Copy Error</button>
+                <button type="button" onclick="closeBackupErrorModal()" class="btn btn-primary" style="padding: 0.42rem 1rem; font-size: 0.8rem; background-color: var(--primary-navy); border-color: var(--primary-navy);">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+    function openBackupErrorModal(el) {
+        const modal = document.getElementById('backupErrorModal');
+        if (!modal || !el) return;
+        document.getElementById('bkErrOutcome').textContent = el.dataset.outcome || 'FAILED';
+        document.getElementById('bkErrDate').textContent = el.dataset.date || '';
+        document.getElementById('bkErrTitle').textContent = (el.dataset.database || 'Backup') + ' — Failure Details';
+        document.getElementById('bkErrSubtitle').textContent = el.dataset.type || '';
+        document.getElementById('bkErrReason').textContent = el.dataset.reason || 'No detailed error message recorded.';
+        document.getElementById('bkErrDuration').textContent = el.dataset.duration || '—';
+        document.getElementById('bkErrFile').textContent = el.dataset.file || '—';
+        document.getElementById('bkErrLocation').textContent = el.dataset.location || '—';
+
+        const commentsWrap = document.getElementById('bkErrCommentsWrap');
+        const commentsVal = (el.dataset.comments || '').trim();
+        if (commentsVal) {
+            document.getElementById('bkErrComments').textContent = commentsVal;
+            commentsWrap.style.display = 'block';
+        } else {
+            commentsWrap.style.display = 'none';
+        }
+
+        const copyBtn = document.getElementById('bkErrCopyBtn');
+        if (copyBtn) copyBtn.textContent = 'Copy Error';
+        modal.style.display = 'flex';
+    }
+
+    function closeBackupErrorModal() {
+        const modal = document.getElementById('backupErrorModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function copyBackupErrorReason() {
+        const txt = document.getElementById('bkErrReason')?.textContent || '';
+        if (!txt) return;
+        navigator.clipboard?.writeText(txt).then(() => {
+            const btn = document.getElementById('bkErrCopyBtn');
+            if (btn) btn.textContent = 'Copied!';
+        });
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeBackupErrorModal();
+    });
     // Toggle Actions Dropdown Menu
     function toggleActionsDropdown(event, dropdownId) {
         event.stopPropagation();
