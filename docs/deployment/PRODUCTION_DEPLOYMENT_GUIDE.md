@@ -1,4 +1,4 @@
-# DBTRAC v2.0 Production Deployment & Migration Guide
+# DIMS (DBTRAC v2.0) Production Deployment & Migration Guide
 
 **Target Production Topology:**
 - **Application Server (`Nickel App`):** `192.168.35.49` (Nginx + Gunicorn + Django `6.0.7` + Cron)
@@ -296,10 +296,10 @@ Run on **`192.168.35.49`**:
 ```bash
 cd /opt/Uptime_tracker/backend
 
-# 1. Apply v2 migrations (adds api 0019-0025: 3-disk telemetry, Infrastructure category, changelogs, SysAdmin group; and users 0002)
+# 1. Apply v2 migrations (adds api 0019-0030: 3-disk telemetry, Infrastructure category, Proxmox/Ceph, granular RBAC, permission cleanup, SysAdmin group merge; and users 0002)
 ./venv/bin/python manage.py migrate --noinput
 
-# 2. Ensure System Administration RBAC group exists with exact infrastructure permissions
+# 2. Ensure System Administration RBAC group exists with the 13 clean infrastructure permissions
 ./venv/bin/python manage.py setup_sysadmin_group
 
 # 3. Collect static assets for Nginx
@@ -679,6 +679,7 @@ git pull origin main
 cd backend
 ./venv/bin/pip install -r requirements.txt
 ./venv/bin/python manage.py migrate --noinput
+./venv/bin/python manage.py setup_sysadmin_group
 ./venv/bin/python manage.py collectstatic --noinput
 sudo systemctl restart uptime_tracker
 ```
