@@ -8043,6 +8043,22 @@ def backup_ingest(request):
             verified=data.get('verified', False),
             compression=compression,
         )
+        if backup.outcome == 'Failed':
+            from api.alerts import dispatch_alert_async
+            reason_txt = (backup.failure_reason or 'Backup reported Failed without an error message.').strip()
+            dispatch_alert_async(
+                title=f"Backup Failed: {db_type} ({db_inst})",
+                details=(
+                    f"Backup Type: {b_type}\n"
+                    f"Reference: {backup_used}\n"
+                    f"Duration: {backup.duration_mins} min\n"
+                    f"Error: {reason_txt}"
+                ),
+                severity="Critical",
+                target=f"{db_type} / {db_inst}",
+                action_url="/backups/",
+                dedup_key=f"backup_failed:{db_type}:{db_inst}:{b_type}".lower(),
+            )
         return JsonResponse({'status': 'success', 'id': backup.id})
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=400)

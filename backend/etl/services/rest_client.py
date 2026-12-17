@@ -1347,4 +1347,34 @@ def scan_and_ingest_prometheus_outages(prometheus_url=None, lookback_hours=120):
         except Exception as e:
             logger.warning(f"Error checking Prometheus outage for {pnode}: {e}")
 
+    # Dispatch at most ONE consolidated alert for significant (>= 15m) new outages
+    significant_outages = [inc for inc in created_incidents if float(inc.duration_hrs or 0) >= 0.25]
+    if significant_outages:
+        try:
+            from api.alerts import dispatch_alert_async
+            if len(significant_outages) == 1:
+                inc = significant_outages[0]
+                node_lbl = inc.node_name or inc.system or 'Infrastructure Node'
+                dispatch_alert_async(
+                    title=f"Node Outage Detected: {node_lbl}",
+                    details=f"{inc.root_cause}\nDuration: {inc.duration_hrs} hrs (staged for review).",
+                    severity="Critical",
+                    target=node_lbl,
+                    action_url="/incidents/staging/",
+                    dedup_key=f"prom_outage:{node_lbl}".lower(),
+                )
+            else:
+                nodes_list = ", ".join(sorted({inc.node_name or inc.system or 'Node' for inc in significant_outages}))
+                summary_lines = [f"- {inc.node_name or inc.system}: {inc.duration_hrs}h" for inc in significant_outages[:6]]
+                dispatch_alert_async(
+                    title=f"Multiple Node Outages Detected ({len(significant_outages)} nodes)",
+                    details="Prometheus detected sustained outages (>= 15m):\n" + "\n".join(summary_lines),
+                    severity="Critical",
+                    target=nodes_list[:120],
+                    action_url="/incidents/staging/",
+                    dedup_key=f"prom_outage_batch:{timezone.now().strftime('%Y%m%d%H')}",
+                )
+        except Exception as exc:
+            logger.warning(f"Error dispatching Prometheus outage alert: {exc}")
+
     return created_incidents
